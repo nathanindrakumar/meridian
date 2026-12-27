@@ -4,7 +4,7 @@
  * Everything in src/core is plain TypeScript with no React and no browser APIs.
  * Code outside this folder should import from here, not from the files inside.
  */
-export { chooseAction } from './ai/bot';
+export { chooseAction, suggestSet } from './ai/bot';
 export { battleOdds, type BattleOdds } from './ai/odds';
 export { reinforcementsFor } from './board';
 export { isValidSet, tradeValue } from './cards';

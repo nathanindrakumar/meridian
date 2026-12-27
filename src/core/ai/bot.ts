@@ -155,6 +155,11 @@ function shouldTrade(state: GameState, survey: Survey, profile: BotProfile): boo
   );
 }
 
+/** The best set for the current player to trade, or undefined if they hold none. */
+export function suggestSet(state: GameState): Card[] | undefined {
+  return bestSet(state, surveyBoard(state));
+}
+
 /** Picks the set to trade: one showing an owned territory if possible, sparing wilds. */
 function bestSet(state: GameState, survey: Survey): Card[] | undefined {
   const isOwned = (card: Card) =>

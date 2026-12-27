@@ -5,7 +5,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`${colorScheme} mode`, () => {
     test.use({ colorScheme });
 
-    test('placeholder screen loads and fits the phone', async ({ page }, testInfo) => {
+    test('the menu loads and fits the phone', async ({ page }, testInfo) => {
       // Collect anything that goes wrong in the page while it loads.
       const problems: string[] = [];
       page.on('pageerror', (error) => problems.push(error.message));
@@ -34,7 +34,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(overflow).toEqual({ x: 0, y: 0 });
 
       await page.screenshot({
-        path: `test-results/screenshots/${testInfo.project.name}-${colorScheme}.png`,
+        path: `test-results/screenshots/${testInfo.project.name}-menu-${colorScheme}.png`,
       });
       expect(problems).toEqual([]);
     });
