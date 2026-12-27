@@ -1,5 +1,6 @@
 /** Loads map files and checks that they make sense. */
 import islet from '../maps/islet.json';
+import meridianWorld from '../maps/meridian-world.json';
 import type { Continent, MapDefinition, Point, Territory } from './types';
 
 // ---------------------------------------------------------------------------
@@ -54,6 +55,7 @@ function readContinent(value: unknown, index: number): Continent {
     id: readString(data.id, `${where}.id`),
     name: readString(data.name, `${where}.name`),
     bonus: readPositive(data.bonus, `${where}.bonus`),
+    labelPoint: readPoint(data.labelPoint, `${where}.labelPoint`),
   };
 }
 
@@ -164,8 +166,8 @@ export function parseMap(json: unknown): MapDefinition {
 // The maps in the game
 // ---------------------------------------------------------------------------
 
-/** Checked once, when the game loads. Add new maps here. */
-const MAPS: MapDefinition[] = [islet].map(parseMap);
+/** Checked once, when the game loads. Add new maps here. Islet is only for tests. */
+const MAPS: MapDefinition[] = [meridianWorld, islet].map(parseMap);
 
 /** Finds a map by id. GameState stores only the id, which keeps saves small. */
 export function getMap(id: string): MapDefinition {

@@ -35,8 +35,8 @@ const PROFILES: Record<Exclude<Difficulty, 'hard'>, BotProfile> = {
   normal: { attackAt: 0.65, randomMovePercent: 0, plansContinents: true },
 };
 
-/** Win chance needed for an attack made only to earn this turn's card. */
-const CARD_ATTACK_AT = 0.8;
+/** Win chance that Normal needs to attack anywhere that doesn't further its plans. */
+const ATTACK_ELSEWHERE_AT = 0.8;
 /** Trade as soon as a hand has this many cards, if it holds a set. */
 const TRADE_AT = 4;
 
@@ -234,7 +234,7 @@ function attack(state: GameState, survey: Survey, profile: BotProfile): Action {
     if (!profile.plansContinents || importance(option) > 0) {
       return chance >= profile.attackAt;
     }
-    return !state.conqueredThisTurn && chance >= CARD_ATTACK_AT;
+    return chance >= ATTACK_ELSEWHERE_AT;
   });
   // Importance comes first. The win chance is below 1, so it only settles ties.
   const choice = best(

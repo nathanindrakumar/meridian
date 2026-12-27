@@ -1,6 +1,7 @@
-import type { MouseEvent } from 'react';
+import { useMemo, type MouseEvent } from 'react';
 import { getMap, type GameState, type Point, type Territory } from '../core';
 import { territoryLabel } from './describe';
+import { continentBorders } from './shapes';
 import { isBotTurn, useGameStore } from './store';
 import { nearestTo, targetsFor } from './taps';
 
@@ -24,12 +25,32 @@ export function MapView({ game }: { game: GameState }) {
   /** Turns a position from the map file, from 0 to 1, into one on the grid. */
   const place = ([x, y]: Point): Point => [x * WIDTH, y * height];
 
+  // useMemo keeps the answer until something in the list changes, like lru_cache in
+  // Python. The borders depend only on the map, so they are worked out once per game.
+  const borders = useMemo(
+    () =>
+      continentBorders(map)
+        .map(([[x1, y1], [x2, y2]]) => {
+          const [left, right] = [x1 * WIDTH, x2 * WIDTH];
+          return `M${left} ${y1 * height}L${right} ${y2 * height}`;
+        })
+        .join(''),
+    [map, height],
+  );
+
   const pointOf = (id: string): Point =>
     place(map.territories.find((t) => t.id === id)?.labelPoint ?? [0, 0]);
 
   const outlineOf = (territory: Territory) =>
     territory.polygon.map((point) => place(point).join()).join(' ');
   const isPicked = (id: string) => id === selection.from || id === selection.to;
+
+  /** The class names for a territory's colour, and for fading into the background. */
+  const styleOf = (territory: Territory) => {
+    const { id } = territory;
+    const dimmed = choosing && !targets.has(id) && !isPicked(id);
+    return `${colorOf(game, territory)} ${dimmed ? 'dimmed' : ''}`;
+  };
 
   /** Handles a tap that hit no territory: either a near miss or the open sea. */
   const tapSea = (event: MouseEvent<SVGSVGElement>) => {
@@ -62,14 +83,11 @@ export function MapView({ game }: { game: GameState }) {
         const { id } = territory;
         const isTarget = targets.has(id);
         const isSelected = isPicked(id);
-        const classes = ['territory', colorOf(game, territory)];
-        if (choosing && !isTarget && !isSelected) classes.push('dimmed');
-        const [x, y] = place(territory.labelPoint);
 
         return (
           <g
             key={id}
-            className={classes.join(' ')}
+            className={`territory ${styleOf(territory)}`}
             role="button"
             tabIndex={0}
             aria-label={territoryLabel(game, id)}
@@ -85,14 +103,17 @@ export function MapView({ game }: { game: GameState }) {
             }}
           >
             <polygon points={outlineOf(territory)} />
-            <text className="name" x={x} y={y - 16}>
-              {territory.name}
-            </text>
-            <circle cx={x} cy={y + 6} r={14} />
-            <text className="count" x={x} y={y + 6}>
-              {game.territories[id]?.armies}
-            </text>
           </g>
+        );
+      })}
+
+      <path className="continent-border" d={borders} />
+      {map.continents.map(({ id, name, bonus, labelPoint }) => {
+        const [x, y] = place(labelPoint);
+        return (
+          <text key={id} className="continent" x={x} y={y}>
+            {name} +{bonus}
+          </text>
         );
       })}
 
@@ -106,6 +127,25 @@ export function MapView({ game }: { game: GameState }) {
             points={outlineOf(territory)}
           />
         ))}
+
+      {/* Labels go on top of everything, or the land next door would cut off long names.
+          VoiceOver skips them, because each territory's button already says it all. */}
+      <g aria-hidden="true">
+        {map.territories.map((territory) => {
+          const [x, y] = place(territory.labelPoint);
+          return (
+            <g key={territory.id} className={`label ${styleOf(territory)}`}>
+              <circle cx={x} cy={y - 3} r={10} />
+              <text className="count" x={x} y={y - 3}>
+                {game.territories[territory.id]?.armies}
+              </text>
+              <text className="name" x={x} y={y + 12}>
+                {territory.name}
+              </text>
+            </g>
+          );
+        })}
+      </g>
     </svg>
   );
 }

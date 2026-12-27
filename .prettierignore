@@ -4,3 +4,5 @@ CLAUDE.md
 docs/PLAN.md
 # Written by npm run golden:update, one action per line.
 tests/fixtures/
+# Written by tools/mapgen, one territory per line.
+src/maps/meridian-world.json

@@ -3,6 +3,7 @@ import {
   applyAction,
   chooseAction,
   createGame,
+  getMap,
   type Difficulty,
   type GameState,
   type PlayerColor,
@@ -26,6 +27,15 @@ export interface SeatResult {
   territories: number;
 }
 
+export interface ContinentResult {
+  name: string;
+  bonus: number;
+  /** The first seat to own it all at the end of a turn, or null if nobody ever did. */
+  firstHolder: number | null;
+  /** The share of all turns that ended with it in one player's hands, from 0 to 1. */
+  held: number;
+}
+
 export interface GameResult {
   game: number;
   /** Recreates this one game. */
@@ -38,6 +48,7 @@ export interface GameResult {
   seats: SeatResult[];
   /** Territories held by Neutral, in two-player games. */
   neutral: number;
+  continents: ContinentResult[];
 }
 
 /** Games still going after this many rounds are recorded as having no winner. */
@@ -70,9 +81,28 @@ function playGame(
 
   let state = createGame({ mapId: map, seats, seed });
   let actions = 0;
+  let turns = 0;
+  const { continents, territories } = getMap(map);
+  const tallies = continents.map(({ id }) => ({
+    members: territories.filter((t) => t.continent === id).map((t) => t.id),
+    firstHolder: -1,
+    turnsHeld: 0,
+  }));
+
   while (state.phase !== 'gameOver' && state.round <= MAX_ROUNDS) {
+    const player = state.currentPlayer;
     state = applyAction(state, chooseAction(state)).state;
     actions += 1;
+    if (state.currentPlayer === player && state.phase !== 'gameOver') continue;
+
+    // The turn just ended, so see who holds what.
+    turns += 1;
+    for (const tally of tallies) {
+      const holder = soleOwner(state, tally.members);
+      if (holder === null) continue;
+      tally.turnsHeld += 1;
+      if (tally.firstHolder === -1) tally.firstHolder = holder;
+    }
   }
 
   // The game shuffles the turn order, so find each seat again by its colour.
@@ -94,7 +124,25 @@ function playGame(
       state,
       state.players.findIndex((player) => player.kind === 'neutral'),
     ),
+    continents: continents.map(({ name, bonus }, index) => {
+      const { firstHolder = -1, turnsHeld = 0 } = tallies[index] ?? {};
+      const seat = seats.findIndex((each) => turnOf(each) === firstHolder);
+      return {
+        name,
+        bonus,
+        firstHolder: seat === -1 ? null : seat,
+        held: turnsHeld / Math.max(1, turns),
+      };
+    }),
   };
+}
+
+/** The player who owns all of these territories, or null. Neutral doesn't count. */
+function soleOwner(state: GameState, ids: string[]): number | null {
+  const owners = new Set(ids.map((id) => state.territories[id]?.owner));
+  const [owner] = owners;
+  if (owners.size !== 1 || owner === undefined) return null;
+  return state.players[owner]?.kind === 'neutral' ? null : owner;
 }
 
 function countTerritories(state: GameState, player: number): number {
@@ -167,5 +215,21 @@ export function summarize(results: GameResult[]): string {
         percent(1, seats.length).padStart(13),
     );
   }
+
+  // Balanced continents give their first owner a similar chance of winning.
+  lines.push('', 'Continent    Bonus    Held   First owner wins');
+  results[0]?.continents.forEach(({ name, bonus }, index) => {
+    const taken = results.flatMap(({ winner, continents }) => {
+      const first = continents[index]?.firstHolder ?? null;
+      return first === null ? [] : [first === winner];
+    });
+    const held = results.map((result) => 100 * (result.continents[index]?.held ?? 0));
+    lines.push(
+      name.padEnd(13) +
+        String(bonus).padStart(5) +
+        `${average(held)}%`.padStart(8) +
+        percent(taken.filter(Boolean).length, taken.length).padStart(19),
+    );
+  });
   return lines.join('\n');
 }

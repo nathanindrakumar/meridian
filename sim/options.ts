@@ -15,7 +15,7 @@ export function parseOptions(args: string[]): CommandLine {
     options: {
       games: { type: 'string', default: '1000' },
       players: { type: 'string', default: 'normal,easy' },
-      map: { type: 'string', default: 'islet' },
+      map: { type: 'string', default: 'meridian-world' },
       seed: { type: 'string', default: '1' },
       out: { type: 'string' },
     },

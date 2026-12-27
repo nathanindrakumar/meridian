@@ -7,17 +7,20 @@
     {
       "id": "highmoor",
       "name": "Highmoor",
-      "bonus": 2
+      "bonus": 2,
+      "labelPoint": [0.5, 0.02]
     },
     {
       "id": "westfen",
       "name": "Westfen",
-      "bonus": 3
+      "bonus": 3,
+      "labelPoint": [0.2, 0.38]
     },
     {
       "id": "eastmere",
       "name": "Eastmere",
-      "bonus": 3
+      "bonus": 3,
+      "labelPoint": [0.8, 0.38]
     }
   ],
   "territories": [
