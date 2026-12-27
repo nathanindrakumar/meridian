@@ -1,0 +1,13 @@
+{
+  // Cloudflare hosting config: a static site with no server code.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Must match the project name in the Cloudflare dashboard.
+  "name": "meridian",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" },
+  // The live address and the per-branch preview links, both on workers.dev.
+  "workers_dev": true,
+  "preview_urls": true,
+  // Previews need no settings of their own.
+  "previews": {},
+}

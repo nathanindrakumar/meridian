@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.tsbuildinfo
+test-results/
+playwright-report/
+.wrangler/
+.DS_Store
+*.local
+.claude/settings.local.json

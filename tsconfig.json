@@ -1,0 +1,10 @@
+{
+  // The entry point for `tsc -b`. It holds no files itself: it lists the three
+  // areas of the project, each checked with its own rules.
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.core.json" },
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.node.json" }
+  ]
+}
