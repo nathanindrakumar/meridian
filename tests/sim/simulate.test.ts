@@ -64,8 +64,9 @@ describe('simulating', () => {
   });
 
   it('records who held each continent first, and for how much of the game', () => {
-    // Two-player games also have Neutral, which never counts as a holder.
-    const duels = simulate(options({ games: 100, players: ['normal', 'easy'] }));
+    // Two-player games also have Neutral, which never counts as a holder. In one of the
+    // games from this seed, it starts with a whole continent.
+    const duels = simulate(options({ seed: 67, games: 5, players: ['normal', 'easy'] }));
     for (const game of [...simulate(options()), ...duels]) {
       expect(game.continents.map((c) => c.name)).toEqual([
         'Highmoor',
