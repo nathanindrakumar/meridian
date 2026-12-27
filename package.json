@@ -15,6 +15,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
+    "sim": "vite build --config sim/vite.config.ts && node node_modules/.sim/main.js",
     "golden:update": "UPDATE_GOLDEN=1 vitest run tests/core/replays.test.ts",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run test",
     "e2e": "playwright test"

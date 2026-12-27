@@ -7,3 +7,4 @@ playwright-report/
 .DS_Store
 *.local
 .claude/settings.local.json
+results*.csv
