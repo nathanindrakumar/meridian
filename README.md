@@ -14,3 +14,14 @@ In development: see [docs/PLAN.md](docs/PLAN.md) for the full plan.
 | `npm run e2e`           | Opens the built app in iPhone-sized browsers and tests it. |
 | `npm run format`        | Fixes formatting.                                          |
 | `npm run golden:update` | Records the golden replays again after a rule change.      |
+| `npm run sim`           | Plays bots against each other. See below.                  |
+
+## Simulator
+
+```bash
+npm run sim -- --games 1000 --players normal,easy,easy --map islet --seed 42 --out results.csv
+```
+
+Prints how often each difficulty and each place in the turn order wins. With `--out` it
+also writes a CSV with one row per game. The `seed` column recreates a single game, and
+the same options always give the same results.
