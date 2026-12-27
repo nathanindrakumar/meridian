@@ -1,0 +1,51 @@
+/* Colours come from the palette in docs/PLAN.md. */
+:root {
+  color-scheme: light dark;
+  --background: #f4f2ed;
+  --text: #121417;
+  --text-muted: #5c5f63;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #121417;
+    --text: #f4f2ed;
+    --text-muted: #a0a4a8;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font-family: -apple-system, system-ui, sans-serif;
+}
+
+.placeholder {
+  box-sizing: border-box;
+  /* dvh is the height that is visible right now, whether Safari's toolbar is showing or not. */
+  min-height: 100dvh;
+  /* Keep clear of the notch and the Home indicator. */
+  padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.placeholder h1 {
+  margin: 24px 0 8px;
+  font-size: 2.25rem;
+  letter-spacing: -0.02em;
+}
+
+.placeholder p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.placeholder .status {
+  margin-top: 32px;
+  font-size: 0.875rem;
+}

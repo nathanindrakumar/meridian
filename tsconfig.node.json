@@ -1,0 +1,11 @@
+{
+  // Tests and config files, which run in Node.
+  // "DOM" is here because Playwright tests can run code inside the page.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  "include": ["tests", "*.config.ts"]
+}
