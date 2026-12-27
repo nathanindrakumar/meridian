@@ -1,15 +1,10 @@
-/**
- * The top-level component. For now it is a placeholder that proves the build and
- * hosting work. Milestone 3 replaces it with the menu and the game.
- */
+import { Game } from './Game';
+import { Menu } from './Menu';
+import { useGameStore } from './store';
+
+/** The top-level component. It shows the menu until a game starts. */
 export function App() {
-  return (
-    <main className="placeholder">
-      {/* Decorative, so the empty alt text tells VoiceOver to skip it. */}
-      <img src="/icons/icon.svg" alt="" width={96} height={96} />
-      <h1>Meridian</h1>
-      <p>A strategy game of territory and conquest.</p>
-      <p className="status">In development</p>
-    </main>
-  );
+  // A hook that reads one value from the store. React calls App again when it changes.
+  const game = useGameStore((store) => store.game);
+  return game ? <Game game={game} /> : <Menu />;
 }
