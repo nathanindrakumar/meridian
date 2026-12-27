@@ -60,7 +60,7 @@ outline = [
 [[continents]]
 id = "midholm"
 name = "Midholm"
-bonus = 2
+bonus = 3 # High for its size, because every territory in it can be attacked from the sea.
 label = [0.58, 0.385]
 territories = ["Highcairn", "Stillmark", "Harborn", "Lowcairn"]
 outline = [

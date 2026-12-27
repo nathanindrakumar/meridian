@@ -7,7 +7,7 @@
     {"id": "northreach", "name": "Northreach", "bonus": 5, "labelPoint": [0.75, 0.0225]},
     {"id": "westermarch", "name": "Westermarch", "bonus": 3, "labelPoint": [0.13, 0.6638]},
     {"id": "eastfold", "name": "Eastfold", "bonus": 4, "labelPoint": [0.88, 0.5775]},
-    {"id": "midholm", "name": "Midholm", "bonus": 2, "labelPoint": [0.58, 0.2888]},
+    {"id": "midholm", "name": "Midholm", "bonus": 3, "labelPoint": [0.58, 0.2888]},
     {"id": "southmoor", "name": "Southmoor", "bonus": 4, "labelPoint": [0.16, 0.9675]},
     {"id": "duskara", "name": "Duskara", "bonus": 5, "labelPoint": [0.62, 0.975]}
   ],
