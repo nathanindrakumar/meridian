@@ -1,0 +1,90 @@
+# The Meridian map. Change it here, then run: python tools/mapgen/mapgen.py
+#
+# Outlines are rough: the generator rounds and bends them. x runs from 0 to 1 across the
+# map and y from 0 to 1.333 down it. Continents that share two points are joined by land.
+# Territories are listed from top to bottom, and get the ids t01, t02 and so on.
+
+id = "meridian-world"
+name = "Meridian"
+version = 1
+aspect_ratio = 0.75
+
+# Decides how each continent is divided up. Other seeds give other borders.
+seed = 23
+
+# Links across water, drawn as dashed lines. These depend on the seed.
+sea_routes = [
+  ["t04", "t15"], # Northreach to Eastfold
+  ["t07", "t17"],
+  ["t07", "t22"], # Northreach to Midholm
+  ["t13", "t23"], # Westermarch to Midholm
+  ["t14", "t26"], # Westermarch to Southmoor
+  ["t19", "t24"], # Eastfold to Midholm
+  ["t20", "t33"], # Eastfold to Duskara
+  ["t25", "t27"], # Midholm to Southmoor
+]
+
+[[continents]]
+id = "northreach"
+name = "Northreach"
+bonus = 5
+label = [0.75, 0.03]
+territories = ["Frostmere", "Hoarfell", "Skarholt", "Icewold", "Rimewatch", "Palewater", "Norrfen", "Winterdeep"]
+outline = [
+  [0.04, 0.10], [0.18, 0.03], [0.38, 0.06], [0.58, 0.03], [0.68, 0.10], [0.64, 0.22],
+  [0.50, 0.28], [0.42, 0.36], [0.30, 0.38], [0.12, 0.38], [0.05, 0.26],
+]
+
+[[continents]]
+id = "westermarch"
+name = "Westermarch"
+bonus = 3
+label = [0.13, 0.885]
+territories = ["Oakhallow", "Fennimoor", "Mossgarde", "Copperhill", "Tarnbrook", "Rookhaven"]
+outline = [
+  [0.12, 0.38], [0.30, 0.38], [0.33, 0.48], [0.28, 0.58], [0.33, 0.70], [0.26, 0.82],
+  [0.12, 0.85], [0.04, 0.74], [0.03, 0.56], [0.07, 0.46],
+]
+
+[[continents]]
+id = "eastfold"
+name = "Eastfold"
+bonus = 4
+label = [0.88, 0.77]
+territories = ["Dawnspire", "Saffrel", "Amberwick", "Larkmoor", "Goldreed", "Silkhaven", "Kestrun"]
+outline = [
+  [0.75, 0.12], [0.88, 0.07], [0.97, 0.16], [0.95, 0.34], [0.97, 0.50], [0.94, 0.66],
+  [0.80, 0.72], [0.70, 0.62], [0.74, 0.47], [0.67, 0.36], [0.72, 0.24],
+]
+
+[[continents]]
+id = "midholm"
+name = "Midholm"
+bonus = 2
+label = [0.58, 0.385]
+territories = ["Highcairn", "Stillmark", "Harborn", "Lowcairn"]
+outline = [
+  [0.42, 0.47], [0.52, 0.44], [0.62, 0.48], [0.63, 0.62], [0.57, 0.77], [0.46, 0.77], [0.38, 0.62],
+]
+
+[[continents]]
+id = "southmoor"
+name = "Southmoor"
+bonus = 4
+label = [0.16, 1.29]
+territories = ["Dunmarrow", "Cinderby", "Saltreach", "Marrowfen", "Redstrand", "Thornwater", "Wyrmsend"]
+outline = [
+  [0.05, 0.98], [0.20, 0.94], [0.34, 0.83], [0.50, 0.85], [0.50, 1.02], [0.42, 1.12],
+  [0.46, 1.24], [0.36, 1.30], [0.20, 1.24], [0.07, 1.16],
+]
+
+[[continents]]
+id = "duskara"
+name = "Duskara"
+bonus = 5
+label = [0.62, 1.30]
+territories = ["Sablecrest", "Nightmarsh", "Ochrevale", "Vesperline", "Emberlow", "Duneward", "Sunfall", "Zephyrine"]
+outline = [
+  [0.50, 0.85], [0.64, 0.82], [0.80, 0.84], [0.95, 0.92], [0.97, 1.10], [0.90, 1.24],
+  [0.74, 1.28], [0.62, 1.20], [0.58, 1.08], [0.50, 1.02],
+]

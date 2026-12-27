@@ -23,6 +23,7 @@ beforeEach(() => store().quit());
 it('starts a game of one human against bots', () => {
   expect(store().game).toBeNull();
   store().startGame({ opponents: 3, difficulty: 'easy', seed: 9 });
+  expect(game().mapId).toBe('meridian-world');
   expect(game().players).toHaveLength(4);
   const human = game().players.filter((player) => player.kind === 'human');
   expect(human).toMatchObject([{ name: 'You', color: 'blue' }]);

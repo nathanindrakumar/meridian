@@ -136,7 +136,6 @@ describe('Normal: attacking', () => {
       },
       changes,
     );
-  const endPhase = { type: 'endPhase', player: 0 };
 
   it('blitzes the territory that finishes its continent', () => {
     expect(normal(highmoor(8, 2))).toEqual({
@@ -201,7 +200,7 @@ describe('Normal: attacking', () => {
     expect(normal(state)).toMatchObject({ type: 'blitz', from: 'i08', to: 'i06' });
   });
 
-  it('needs a win chance of 0.8 for an attack that only earns a card', () => {
+  it('needs a win chance of 0.8 to attack outside its target', () => {
     for (let mine = 2; mine <= 16; mine++) {
       const state = position(3, {
         i01: [0, 1],
@@ -218,9 +217,9 @@ describe('Normal: attacking', () => {
     }
   });
 
-  it('makes one cheap attack to earn a card, then stops', () => {
+  it('keeps making easy attacks outside its target, even after earning a card', () => {
     // Player 0 wants Highmoor, but the rest of it is too strong. i05 is weak, and the
-    // rest of its continent is so well guarded that it is only good for a card. (Two
+    // rest of its continent is so well guarded that it isn't the target. (Two
     // players share that continent, so taking i05 breaks up nobody's bonus.)
     const board = {
       i01: [0, 1],
@@ -232,9 +231,11 @@ describe('Normal: attacking', () => {
       i07: [1, 30],
       i08: [2, 30],
     };
-    const cheap = position(3, board as never);
-    expect(normal(cheap)).toMatchObject({ type: 'blitz', from: 'i03', to: 'i05' });
-    expect(normal({ ...cheap, conqueredThisTurn: true })).toEqual(endPhase);
+    // Without this, games between Normal bots drag on for 70 rounds or more.
+    const easy = position(3, board as never);
+    const attack = { type: 'blitz', from: 'i03', to: 'i05' };
+    expect(normal(easy)).toMatchObject(attack);
+    expect(normal({ ...easy, conqueredThisTurn: true })).toMatchObject(attack);
   });
 });
 

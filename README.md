@@ -19,9 +19,35 @@ In development: see [docs/PLAN.md](docs/PLAN.md) for the full plan.
 ## Simulator
 
 ```bash
-npm run sim -- --games 1000 --players normal,easy,easy --map islet --seed 42 --out results.csv
+npm run sim -- --games 1000 --players normal,easy,easy --seed 42 --out results.csv
 ```
 
 Prints how often each difficulty and each place in the turn order wins. With `--out` it
 also writes a CSV with one row per game. The `seed` column recreates a single game, and
 the same options always give the same results.
+
+It also shows how well balanced the continents are: how often each one is held, and how
+often its first owner goes on to win. Add `--map islet` for quick games on the small test
+map.
+
+## The map
+
+![The Meridian map](docs/meridian-world.svg)
+
+A Python tool draws the map from [one settings file](tools/mapgen/meridian-world.toml),
+which holds the outlines, names, bonuses and sea routes. To change the map, edit that file
+and run:
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r tools/mapgen/requirements.txt
+python tools/mapgen/mapgen.py   # Writes the game's map file and the picture above.
+python -m pytest tools/mapgen   # Checks the result.
+```
+
+You can also draw it by hand. Open `docs/meridian-world.svg` in Figma or Inkscape, move the
+shapes around while keeping their ids (`t01`, `t02` and so on), and export it as an SVG:
+
+```bash
+python tools/mapgen/svg2map.py drawing.svg
+```

@@ -8,3 +8,6 @@ playwright-report/
 *.local
 .claude/settings.local.json
 results*.csv
+.venv/
+__pycache__/
+.pytest_cache/

@@ -29,7 +29,7 @@ describe('command line options', () => {
     expect(parseOptions([])).toEqual({
       games: 1000,
       players: ['normal', 'easy'],
-      map: 'islet',
+      map: 'meridian-world',
       seed: 1,
       out: null,
     });
@@ -61,6 +61,41 @@ describe('simulating', () => {
     }
     expect(simulate(options())).toEqual(results);
     expect(simulate(options({ seed: 43 }))).not.toEqual(results);
+  });
+
+  it('records who held each continent first, and for how much of the game', () => {
+    // Two-player games also have Neutral, which never counts as a holder.
+    const duels = simulate(options({ games: 100, players: ['normal', 'easy'] }));
+    for (const game of [...simulate(options()), ...duels]) {
+      expect(game.continents.map((c) => c.name)).toEqual([
+        'Highmoor',
+        'Westfen',
+        'Eastmere',
+      ]);
+      for (const { firstHolder, held } of game.continents) {
+        expect(held).toBeGreaterThanOrEqual(0);
+        expect(held).toBeLessThanOrEqual(1);
+        // Someone held it exactly when there is a first holder.
+        expect(held > 0).toBe(firstHolder !== null);
+        if (firstHolder !== null) expect([0, 1, 2]).toContain(firstHolder);
+      }
+    }
+  });
+
+  it('tells the first holder from the last', () => {
+    const results = simulate(options());
+    const all = results.flatMap(({ winner, continents }) =>
+      continents.map((c) => ({ ...c, winner })),
+    );
+    // The winner ends up with everything, but often someone else got there first.
+    expect(all.some((c) => c.firstHolder !== c.winner)).toBe(true);
+    // Nobody starts with a whole continent, so none is held all game long.
+    expect(all.every((c) => c.held < 1)).toBe(true);
+  });
+
+  it('sums up the continents', () => {
+    const report = summarize(simulate(options()));
+    expect(report).toMatch(/Highmoor +2 +\d+\.\d% +\d+\.\d%/);
   });
 
   it('writes one CSV row per game, with one group of columns per seat', () => {

@@ -189,24 +189,24 @@ button.notice {
   stroke-width: 1.5;
 }
 
-.territory circle {
+.label circle {
   fill: var(--player);
 }
 
-.territory text {
+.label text {
   text-anchor: middle;
   dominant-baseline: central;
   fill: var(--text);
 }
 
-.territory .name {
-  font-size: 11px;
+.label .name {
+  font-size: 7.25px;
 }
 
-.territory .count {
+.label .count {
   fill: #ffffff;
   font-family: ui-rounded, system-ui, sans-serif;
-  font-size: 15px;
+  font-size: 11.5px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -216,14 +216,36 @@ button.notice {
   fill: color-mix(in srgb, var(--player) 12%, var(--land));
 }
 
-.territory.dimmed text,
-.territory.dimmed circle {
+.label.dimmed text,
+.label.dimmed circle {
   opacity: 0.45;
 }
 
 .territory:focus-visible polygon {
   stroke: var(--text);
   stroke-width: 3;
+}
+
+/* Decorations never get in the way of a tap. */
+.label,
+.continent-border,
+.continent {
+  pointer-events: none;
+}
+
+.continent-border {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.continent {
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: var(--text);
+  font-size: 9.5px;
+  font-weight: 700;
 }
 
 .outline {

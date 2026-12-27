@@ -24,6 +24,8 @@ export interface Continent {
   name: string;
   /** Extra armies each turn for a player who owns every territory in it. */
   bonus: number;
+  /** Where the continent's name is drawn, out at sea. */
+  labelPoint: Point;
 }
 
 export interface Territory {

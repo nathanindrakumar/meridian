@@ -44,14 +44,14 @@ test('play a turn by tapping: place, attack, move in and fortify', async ({
       path: `test-results/screenshots/${testInfo.project.name}-${name}.png`,
     });
 
-  await openMenu(page, 0.08);
+  await openMenu(page, 0.17);
   await page.getByRole('button', { name: 'Start game' }).tap();
   await shot('bot-turn');
   expect(await waitForMe(page)).toBe('my turn');
 
-  // With this game's fixed dice, an attack from Emberfold takes Larkspire.
-  const source = page.getByRole('button', { name: /^Emberfold/ });
-  const target = page.getByRole('button', { name: /^Larkspire/ });
+  // With this game's fixed dice, an attack from Winterdeep takes Fennimoor.
+  const source = page.getByRole('button', { name: /^Winterdeep/ });
+  const target = page.getByRole('button', { name: /^Fennimoor/ });
   const slider = page.getByRole('slider', { name: 'Armies to move' });
 
   // Reinforce: one tap places one army, Undo takes it back, All places the rest.
@@ -80,13 +80,13 @@ test('play a turn by tapping: place, attack, move in and fortify', async ({
   await page.getByRole('button', { name: 'Blitz' }).tap();
 
   // Move in: the slider starts at the most, and can be turned down.
-  await expect(phase(page)).toHaveText('You took Larkspire');
-  await expect(slider).toHaveValue('6');
+  await expect(phase(page)).toHaveText('You took Fennimoor');
+  await expect(slider).toHaveValue('7');
   await slider.fill('4');
   await shot('move-in');
   await expectNoScrolling(page);
   await page.getByRole('button', { name: 'Move in 4' }).tap();
-  await expect(target).toHaveAttribute('aria-label', 'Larkspire, Blue, 4 armies');
+  await expect(target).toHaveAttribute('aria-label', 'Fennimoor, Blue, 4 armies');
 
   // Fortify: move some back, which ends the turn.
   await end.tap();
@@ -97,7 +97,7 @@ test('play a turn by tapping: place, attack, move in and fortify', async ({
   await shot('fortify');
   await expectNoScrolling(page);
   await page.getByRole('button', { name: 'Move 2, end turn' }).tap();
-  await expect(target).toHaveAttribute('aria-label', 'Larkspire, Blue, 2 armies');
+  await expect(target).toHaveAttribute('aria-label', 'Fennimoor, Blue, 2 armies');
   await expect(phase(page)).toHaveText(/turn/);
 });
 
@@ -126,24 +126,23 @@ test('six players fit on the screen in dark mode', async ({ page }, testInfo) =>
   await expect(page.getByRole('button', { name: 'Menu' })).toBeInViewport({ ratio: 1 });
 });
 
-test('bots play by themselves until it is your turn', async ({ page }) => {
-  await openMenu(page, 0.08);
+test('a bot plays by itself until it is your turn', async ({ page }) => {
+  await openMenu(page, 0.17);
   await page.getByRole('button', { name: 'Start game' }).tap();
-  await expect(phase(page)).toHaveText('Orange’s turn');
-  await expect(phase(page)).toHaveText('Green’s turn', { timeout: 15_000 });
+  await expect(phase(page)).toHaveText('Green’s turn');
   await expect(phase(page)).toHaveText(/^Reinforce/, { timeout: 15_000 });
 });
 
 test('a tap that just misses a territory still counts', async ({ page }) => {
-  // On a tiny screen, the edge of Emberfold is well within 30 pixels of its label.
+  // On a tiny screen, the south coast of Silkhaven is well within 30 pixels of its label.
   await page.setViewportSize({ width: 320, height: 568 });
-  await openMenu(page, 0.08);
+  await openMenu(page, 0.17);
   await page.getByRole('button', { name: 'Start game' }).tap();
   await waitForMe(page);
-  const territory = page.getByRole('button', { name: /^Emberfold/ });
+  const territory = page.getByRole('button', { name: /^Silkhaven/ });
   const before = (await territory.getAttribute('aria-label')) ?? '';
   const box = await territory.boundingBox();
-  if (!box) throw new Error('Emberfold is not on the screen');
+  if (!box) throw new Error('Silkhaven is not on the screen');
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height + 3);
   await expect(territory).not.toHaveAttribute('aria-label', before);
 });

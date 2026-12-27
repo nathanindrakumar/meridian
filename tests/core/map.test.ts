@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { getMap, parseMap } from '../../src/core';
+import { getMap, parseMap, type MapDefinition, type Point } from '../../src/core';
 import islet from '../../src/maps/islet.json';
+import world from '../../src/maps/meridian-world.json';
 
 /** A copy of Islet that a test can damage. `any` lets it break the types on purpose. */
 function brokenIslet(damage: (map: any) => void): unknown {
@@ -16,15 +17,83 @@ describe('Islet, the test map', () => {
     expect(map.continents).toHaveLength(3);
     expect(getMap('islet')).toEqual(map);
   });
+});
 
-  it('keeps every label inside its rectangle', () => {
-    for (const { polygon, labelPoint } of parseMap(islet).territories) {
-      const xs = polygon.map(([x]) => x);
-      const ys = polygon.map(([, y]) => y);
-      expect(labelPoint[0]).toBeGreaterThan(Math.min(...xs));
-      expect(labelPoint[0]).toBeLessThan(Math.max(...xs));
-      expect(labelPoint[1]).toBeGreaterThan(Math.min(...ys));
-      expect(labelPoint[1]).toBeLessThan(Math.max(...ys));
+describe('Meridian, the real map', () => {
+  const map = parseMap(world);
+
+  it('has 36 to 42 territories, in 6 continents of 4 to 12', () => {
+    expect(map.territories.length).toBeGreaterThanOrEqual(36);
+    expect(map.territories.length).toBeLessThanOrEqual(42);
+    expect(map.continents).toHaveLength(6);
+    for (const { id } of map.continents) {
+      const size = map.territories.filter((t) => t.continent === id).length;
+      expect(size).toBeGreaterThanOrEqual(4);
+      expect(size).toBeLessThanOrEqual(12);
+    }
+    expect(getMap('meridian-world')).toEqual(map);
+  });
+
+  it('gives every territory and continent a different name', () => {
+    const names = [...map.territories, ...map.continents].map((each) => each.name);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it('has a way into every continent from at least two others', () => {
+    const continentOf = new Map(map.territories.map((t) => [t.id, t.continent]));
+    for (const { id } of map.continents) {
+      const around = map.territories
+        .filter((t) => t.continent === id)
+        .flatMap((t) => t.neighbors.map((neighbor) => continentOf.get(neighbor)));
+      expect(new Set(around.filter((other) => other !== id)).size).toBeGreaterThan(1);
+    }
+  });
+});
+
+/** The edges of a polygon, as pairs of points. */
+const edgesOf = (polygon: Point[]) =>
+  polygon.map((point, i): [Point, Point] => [point, polygon[(i + 1) % polygon.length]!]);
+
+/** Counts how often a line from the point to the right edge crosses the outline. */
+function isInside([x, y]: Point, polygon: Point[]): boolean {
+  const crossings = edgesOf(polygon).filter(
+    ([[x1, y1], [x2, y2]]) =>
+      y1 > y !== y2 > y && x < x1 + ((y - y1) / (y2 - y1)) * (x2 - x1),
+  );
+  return crossings.length % 2 === 1;
+}
+
+/** Whether two lines properly cross. Lines that only share an end don't. */
+function cross([a, b]: [Point, Point], [c, d]: [Point, Point]): boolean {
+  const side = (p: Point, q: Point, r: Point) =>
+    Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+  return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+}
+
+describe.each<[string, MapDefinition]>([
+  ['Islet', parseMap(islet)],
+  ['Meridian', parseMap(world)],
+])('the shapes on %s', (_name, map) => {
+  it('keep every label inside', () => {
+    for (const { id, polygon, labelPoint } of map.territories) {
+      expect(isInside(labelPoint, polygon), id).toBe(true);
+    }
+  });
+
+  it('never cross themselves', () => {
+    for (const { id, polygon } of map.territories) {
+      const edges = edgesOf(polygon);
+      const crossing = edges.some((one, i) =>
+        edges.slice(i + 1).some((two) => cross(one, two)),
+      );
+      expect(crossing, id).toBe(false);
+    }
+  });
+
+  it('leave the continent names in the sea', () => {
+    for (const { name, labelPoint } of map.continents) {
+      const hit = map.territories.find((t) => isInside(labelPoint, t.polygon));
+      expect(hit?.name, name).toBeUndefined();
     }
   });
 });
@@ -45,6 +114,7 @@ describe('parseMap', () => {
     ['its own neighbour', (m) => m.territories[0].neighbors.push('i01'), /itself/],
     ['a repeated neighbour', (m) => m.territories[0].neighbors.push('i02'), /twice/],
     ['a sea route that is not a border', (m) => m.seaRoutes.push(['i01', 'i12']), /i12/],
+    ['a continent with no label', (m) => delete m.continents[0].labelPoint, /labelPoint/],
     ['a bonus of 0', (m) => (m.continents[0].bonus = 0), /bonus/],
     [
       'a point off the map',
@@ -55,7 +125,7 @@ describe('parseMap', () => {
     [
       'a continent with 1 territory',
       (m) => {
-        m.continents.push({ id: 'tiny', name: 'Tiny', bonus: 1 });
+        m.continents.push({ id: 'tiny', name: 'Tiny', bonus: 1, labelPoint: [0, 0] });
         m.territories[0].continent = 'tiny';
       },
       /tiny/,

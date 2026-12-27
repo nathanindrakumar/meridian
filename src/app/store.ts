@@ -124,7 +124,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
 
   startGame: (options) => {
     const { seed } = options;
-    const game = createGame({ mapId: 'islet', seats: makeSeats(options), seed });
+    const game = createGame({ mapId: 'meridian-world', seats: makeSeats(options), seed });
     set({ game, selection: NOTHING, log: [] });
   },
 
