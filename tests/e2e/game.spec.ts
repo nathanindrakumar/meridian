@@ -36,6 +36,21 @@ async function expectNoScrolling(page: Page): Promise<void> {
   expect(overflow).toEqual([0, 0]);
 }
 
+/**
+ * Measures the page after every change from now on. Returns a function that gets the
+ * most it was ever too tall for the screen, in pixels.
+ */
+async function watchHeight(page: Page): Promise<() => Promise<number>> {
+  await page.evaluate(() => {
+    const root = document.documentElement;
+    new MutationObserver(() => {
+      const extra = root.scrollHeight - root.clientHeight;
+      root.dataset.extra = `${Math.max(extra, Number(root.dataset.extra ?? 0))}`;
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  return () => page.evaluate(() => Number(document.documentElement.dataset.extra));
+}
+
 test('play a turn by tapping: place, attack, move in and fortify', async ({
   page,
 }, testInfo) => {
@@ -167,6 +182,7 @@ test('a whole game against 3 Normal bots reaches the end', async ({ page }, test
   test.setTimeout(90_000);
   await openMenu(page, 0.7);
   await page.getByRole('button', { name: 'Start game' }).tap();
+  const tooTall = await watchHeight(page);
 
   // A simple player: put everything on one territory, and blitz while the odds are good.
   while ((await waitForMe(page)) === 'my turn') {
@@ -210,6 +226,7 @@ test('a whole game against 3 Normal bots reaches the end', async ({ page }, test
 
   await expect(page.getByRole('heading', { name: /won/ })).toBeVisible();
   await shot('game-over');
+  expect(await tooTall()).toBe(0);
   await page.getByRole('button', { name: 'New game' }).tap();
   await expect(page.getByRole('button', { name: 'Start game' })).toBeVisible();
 });

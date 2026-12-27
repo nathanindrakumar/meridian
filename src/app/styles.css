@@ -345,10 +345,23 @@ button[aria-pressed='true'] {
   height: 36px;
 }
 
+/*
+ * Fills the space the controls leave, newest line at the bottom. An older line that
+ * doesn't fit wraps into a second column, which is out of sight, so none is cut in half.
+ */
 .log {
-  margin: auto 0 0;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-flow: column-reverse wrap;
+  overflow: hidden;
+  margin: 0;
   padding: 0;
   list-style: none;
   font-size: 0.8125rem;
   color: var(--text-muted);
+}
+
+.log li {
+  width: 100%;
 }

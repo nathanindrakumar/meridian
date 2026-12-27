@@ -18,9 +18,13 @@ export function Panel({ game }: { game: GameState }) {
       </div>
       {/* aria-live makes VoiceOver read new lines out as they appear. */}
       <ul className="log" aria-live="polite">
-        {log.slice(botTurn ? -3 : -2).map((line, index) => (
-          <li key={index}>{line}</li>
-        ))}
+        {/* Newest first, because the CSS stacks them from the bottom up. */}
+        {log
+          .slice(botTurn ? -3 : -2)
+          .reverse()
+          .map((line, index) => (
+            <li key={index}>{line}</li>
+          ))}
       </ul>
     </section>
   );
