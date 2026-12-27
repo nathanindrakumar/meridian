@@ -2,3 +2,5 @@ dist/
 # Kept exactly as written, so they are easy to compare with the originals.
 CLAUDE.md
 docs/PLAN.md
+# Written by npm run golden:update, one action per line.
+tests/fixtures/

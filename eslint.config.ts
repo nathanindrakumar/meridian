@@ -49,7 +49,11 @@ export default defineConfig([
 
   {
     files: ['tests/**/*.ts'],
-    rules: { '@typescript-eslint/no-explicit-any': 'off' },
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off',
+      // `value!` says "this is never null". In a test, a wrong guess just fails the test.
+      '@typescript-eslint/no-non-null-assertion': 'off',
+    },
   },
 
   // Last, so it can switch off any rule that would fight with Prettier.

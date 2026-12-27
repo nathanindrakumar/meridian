@@ -1,0 +1,185 @@
+{
+  "id": "islet",
+  "name": "Islet",
+  "version": 1,
+  "aspectRatio": 0.75,
+  "continents": [
+    {
+      "id": "highmoor",
+      "name": "Highmoor",
+      "bonus": 2
+    },
+    {
+      "id": "westfen",
+      "name": "Westfen",
+      "bonus": 3
+    },
+    {
+      "id": "eastmere",
+      "name": "Eastmere",
+      "bonus": 3
+    }
+  ],
+  "territories": [
+    {
+      "id": "i01",
+      "name": "Coldbarrow",
+      "continent": "highmoor",
+      "polygon": [
+        [0.15, 0.04],
+        [0.5, 0.04],
+        [0.5, 0.18],
+        [0.15, 0.18]
+      ],
+      "labelPoint": [0.325, 0.11],
+      "neighbors": ["i02", "i03"]
+    },
+    {
+      "id": "i02",
+      "name": "Larkspire",
+      "continent": "highmoor",
+      "polygon": [
+        [0.5, 0.04],
+        [0.85, 0.04],
+        [0.85, 0.18],
+        [0.5, 0.18]
+      ],
+      "labelPoint": [0.675, 0.11],
+      "neighbors": ["i01", "i04"]
+    },
+    {
+      "id": "i03",
+      "name": "Stonewick",
+      "continent": "highmoor",
+      "polygon": [
+        [0.15, 0.18],
+        [0.5, 0.18],
+        [0.5, 0.32],
+        [0.15, 0.32]
+      ],
+      "labelPoint": [0.325, 0.25],
+      "neighbors": ["i01", "i04", "i05"]
+    },
+    {
+      "id": "i04",
+      "name": "Emberfold",
+      "continent": "highmoor",
+      "polygon": [
+        [0.5, 0.18],
+        [0.85, 0.18],
+        [0.85, 0.32],
+        [0.5, 0.32]
+      ],
+      "labelPoint": [0.675, 0.25],
+      "neighbors": ["i02", "i03", "i10"]
+    },
+    {
+      "id": "i05",
+      "name": "Reedmarsh",
+      "continent": "westfen",
+      "polygon": [
+        [0.04, 0.42],
+        [0.27, 0.42],
+        [0.27, 0.68],
+        [0.04, 0.68]
+      ],
+      "labelPoint": [0.155, 0.55],
+      "neighbors": ["i03", "i06", "i07"]
+    },
+    {
+      "id": "i06",
+      "name": "Fernhollow",
+      "continent": "westfen",
+      "polygon": [
+        [0.27, 0.42],
+        [0.5, 0.42],
+        [0.5, 0.68],
+        [0.27, 0.68]
+      ],
+      "labelPoint": [0.385, 0.55],
+      "neighbors": ["i05", "i08", "i09"]
+    },
+    {
+      "id": "i07",
+      "name": "Saltmere",
+      "continent": "westfen",
+      "polygon": [
+        [0.04, 0.68],
+        [0.27, 0.68],
+        [0.27, 0.96],
+        [0.04, 0.96]
+      ],
+      "labelPoint": [0.155, 0.82],
+      "neighbors": ["i05", "i08"]
+    },
+    {
+      "id": "i08",
+      "name": "Duskwater",
+      "continent": "westfen",
+      "polygon": [
+        [0.27, 0.68],
+        [0.5, 0.68],
+        [0.5, 0.96],
+        [0.27, 0.96]
+      ],
+      "labelPoint": [0.385, 0.82],
+      "neighbors": ["i06", "i07", "i11"]
+    },
+    {
+      "id": "i09",
+      "name": "Amberley",
+      "continent": "eastmere",
+      "polygon": [
+        [0.5, 0.42],
+        [0.73, 0.42],
+        [0.73, 0.68],
+        [0.5, 0.68]
+      ],
+      "labelPoint": [0.615, 0.55],
+      "neighbors": ["i06", "i10", "i11"]
+    },
+    {
+      "id": "i10",
+      "name": "Thornreach",
+      "continent": "eastmere",
+      "polygon": [
+        [0.73, 0.42],
+        [0.96, 0.42],
+        [0.96, 0.68],
+        [0.73, 0.68]
+      ],
+      "labelPoint": [0.845, 0.55],
+      "neighbors": ["i04", "i09", "i12"]
+    },
+    {
+      "id": "i11",
+      "name": "Willowmere",
+      "continent": "eastmere",
+      "polygon": [
+        [0.5, 0.68],
+        [0.73, 0.68],
+        [0.73, 0.96],
+        [0.5, 0.96]
+      ],
+      "labelPoint": [0.615, 0.82],
+      "neighbors": ["i08", "i09", "i12"]
+    },
+    {
+      "id": "i12",
+      "name": "Greyhaven",
+      "continent": "eastmere",
+      "polygon": [
+        [0.73, 0.68],
+        [0.96, 0.68],
+        [0.96, 0.96],
+        [0.73, 0.96]
+      ],
+      "labelPoint": [0.845, 0.82],
+      "neighbors": ["i10", "i11"]
+    }
+  ],
+  "seaRoutes": [
+    ["i03", "i05"],
+    ["i04", "i10"]
+  ]
+}
