@@ -2,6 +2,7 @@
   "id": "islet",
   "name": "Islet",
   "description": "A tiny map for tests.",
+  "kind": "fictional",
   "version": 1,
   "aspectRatio": 0.75,
   "continents": [

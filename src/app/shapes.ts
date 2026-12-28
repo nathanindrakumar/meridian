@@ -1,5 +1,54 @@
 /** Works out where to draw extra things on the map. It knows nothing about React. */
-import type { MapDefinition, Point } from '../core';
+import type { MapDefinition, Point, Territory, TerritoryId } from '../core';
+
+/** Every outline of a territory: its main piece of land, and then any other islands. */
+const outlinesOf = ({ polygon, islands }: Territory): Point[][] => [polygon, ...islands];
+
+/**
+ * All of a territory as one SVG path. `place` turns a position on the map, from 0 to 1,
+ * into one in the drawing.
+ */
+export function pathOf(territory: Territory, place: (point: Point) => Point): string {
+  return outlinesOf(territory)
+    .map((outline) => `M${outline.map((point) => place(point).join()).join('L')}Z`)
+    .join('');
+}
+
+/**
+ * The lines that show a sea route, from label to label.
+ *
+ * On a globe, Alaska and the far east of Russia are neighbours, but on a flat map they are
+ * at opposite ends. Then this gives two lines: each starts at one of the labels and runs
+ * off the edge towards the other. The drawing cuts off what is outside the map.
+ */
+export function routeLines(
+  map: MapDefinition,
+  [a, b]: [TerritoryId, TerritoryId],
+): [Point, Point][] {
+  const labelOf = (id: TerritoryId): Point =>
+    map.territories.find((territory) => territory.id === id)?.labelPoint ?? [0, 0];
+  const [ax, ay] = labelOf(a);
+  const [bx, by] = labelOf(b);
+  const straight: [Point, Point][] = [
+    [
+      [ax, ay],
+      [bx, by],
+    ],
+  ];
+  if (!map.wraps || Math.abs(ax - bx) <= 0.5) return straight;
+
+  const turn = ax < bx ? 1 : -1;
+  return [
+    [
+      [ax, ay],
+      [bx - turn, by],
+    ],
+    [
+      [ax + turn, ay],
+      [bx, by],
+    ],
+  ];
+}
 
 /**
  * The land borders between continents, as short straight lines.
@@ -10,15 +59,18 @@ import type { MapDefinition, Point } from '../core';
 export function continentBorders(map: MapDefinition): [Point, Point][] {
   const borders: [Point, Point][] = [];
   const seen = new Map<string, string>();
-  for (const { polygon, continent } of map.territories) {
-    polygon.forEach((start, index) => {
-      const end = polygon[(index + 1) % polygon.length] ?? start;
-      // The two owners list the edge in opposite directions, so sort its ends.
-      const key = [start.join(), end.join()].sort().join(' ');
-      const other = seen.get(key);
-      if (other !== undefined && other !== continent) borders.push([start, end]);
-      seen.set(key, continent);
-    });
+  for (const territory of map.territories) {
+    const { continent } = territory;
+    for (const outline of outlinesOf(territory)) {
+      outline.forEach((start, index) => {
+        const end = outline[(index + 1) % outline.length] ?? start;
+        // The two owners list the edge in opposite directions, so sort its ends.
+        const key = [start.join(), end.join()].sort().join(' ');
+        const other = seen.get(key);
+        if (other !== undefined && other !== continent) borders.push([start, end]);
+        seen.set(key, continent);
+      });
+    }
   }
   return borders;
 }
@@ -40,24 +92,43 @@ export function placeDice(
   // Slide along the edge of the map rather than over it.
   const middle = Math.min(Math.max(x - width / 2, 0), mapWidth - width);
   const level = Math.min(Math.max(y - height / 2, 0), mapHeight - height);
-  const spots: Point[] = [
-    [middle, y - 16 - height],
-    // Further away below, because the territory's name is there.
-    [middle, Math.min(y + 22, mapHeight - height)],
-    [x - 16 - width, level],
-    [x + 24, level],
+  const above = y - 16 - height;
+  // Further away below, because the territory's name is there.
+  const below = Math.min(y + 22, mapHeight - height);
+  const before = x - 16 - width;
+  const after = x + 24;
+  const sides: Point[] = [
+    [middle, above],
+    [middle, below],
+    [before, level],
+    [after, level],
+  ];
+  // Near a corner of the map, the attacker can be in the way on every side that has room.
+  // Then slide the dice along one of the sides, until they are just past its badge.
+  const [badgeX, badgeY] = attacker;
+  const pastBadge = [
+    ...[above, below].flatMap((top): Point[] => [
+      [badgeX - BADGE_ROOM - width, top],
+      [badgeX + BADGE_ROOM, top],
+    ]),
+    ...[before, after].flatMap((left): Point[] => [
+      [left, badgeY - BADGE_ROOM - height],
+      [left, badgeY + BADGE_ROOM],
+    ]),
   ];
 
   const fits = ([left, top]: Point) =>
     left >= 0 && top >= 0 && left + width <= mapWidth && top + height <= mapHeight;
-  const covers = ([left, top]: Point, [badgeX, badgeY]: Point) =>
-    badgeX > left - BADGE_ROOM &&
-    badgeX < left + width + BADGE_ROOM &&
-    badgeY > top - BADGE_ROOM &&
-    badgeY < top + height + BADGE_ROOM;
+  const covers = ([left, top]: Point, [centerX, centerY]: Point) =>
+    centerX > left - BADGE_ROOM &&
+    centerX < left + width + BADGE_ROOM &&
+    centerY > top - BADGE_ROOM &&
+    centerY < top + height + BADGE_ROOM;
+  const isFree = (spot: Point) =>
+    fits(spot) && !covers(spot, attacker) && !covers(spot, target);
+  const distance = ([left, top]: Point) =>
+    Math.hypot(left + width / 2 - x, top + height / 2 - y);
 
-  const best = spots.find(
-    (spot) => fits(spot) && !covers(spot, attacker) && !covers(spot, target),
-  );
-  return best ?? [middle, level];
+  const [closest] = pastBadge.filter(isFree).sort((a, b) => distance(a) - distance(b));
+  return sides.find(isFree) ?? closest ?? [middle, level];
 }

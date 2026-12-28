@@ -26,13 +26,13 @@ def quality(before, added, wobble):
     Below 1, a border, a gap or a territory is too small for check() in mapfile.py.
     """
     try:
-        shapes = mapgen.soften(before + added, wobble)
+        shapes = mapgen.bend(before + added, wobble)
     except MapError:
         return 0
     scores = []
     for index, shape in enumerate(shapes[len(before) :], start=len(before)):
         room = maximum_inscribed_circle(shape, tolerance=0.001).length
-        scores.append(room / mapfile.SMALLEST_RADIUS)
+        scores.append(room / mapfile.BADGE_ROOM)
         for other in shapes[:index]:
             gap = shape.distance(other)
             if gap < mapfile.TINY:
@@ -52,6 +52,8 @@ def attempt(settings, index, before, seed):
 
 def find(settings, pool):
     """Yields each continent's id, its best seed and the quality."""
+    if settings["kind"] == "realistic":
+        raise MapError(f"{settings['id']} is a realistic map, so it has no seeds")
     chosen = []
     for index, continent in enumerate(settings["continents"]):
         # Each continent has to fit the ones before it, because their borders meet.

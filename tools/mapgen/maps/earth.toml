@@ -1,0 +1,173 @@
+# The Earth map. Change it here, then run: python tools/mapgen/mapgen.py earth
+#
+# A realistic map. british-isles.toml explains how these work.
+
+id = "earth"
+name = "Earth"
+description = "Six continents, all the way round."
+kind = "realistic"
+version = 1
+aspect_ratio = 0.75
+wraps = true  # The left edge of the map meets the right one.
+
+# Links across water, drawn as dashed lines.
+sea_routes = [
+  ["Alaska", "Chukotka"],
+  ["Greenland", "Yukon"],
+  ["Greenland", "St Lawrence"],
+  ["Greenland", "Scandinavia"],
+  ["British Isles", "Scandinavia"],
+  ["British Isles", "Rhine"],
+  ["Bahia", "Guinea"],
+  ["Iberia", "Sahara"],
+  ["Madagascar", "Horn"],
+  ["Madagascar", "Kalahari"],
+  ["Japan", "Amur"],
+  ["Japan", "Yangtze"],
+  ["Persia", "Arabia"],
+  ["Sunda", "Papua"],
+  ["Sunda", "Outback"],
+  ["Papua", "Tasman"],
+  ["Tasman", "Patagonia"],
+]
+
+[view]
+# Where some places end up on the map: [longitude, latitude, x, y].
+places = [
+  [-168, 66, 0.02, 0.17], [-156, 71, 0.08, 0.09], [-160, 57, 0.03, 0.27], [-133, 55, 0.09, 0.32],
+  [-124, 40, 0.07, 0.49], [-110, 23, 0.11, 0.64], [-97, 26, 0.20, 0.59], [-81, 25, 0.31, 0.60],
+  [-70, 42, 0.36, 0.48], [-56, 52, 0.40, 0.35], [-95, 70, 0.21, 0.12], [-83, 9, 0.26, 0.74],
+  [-75, 62.3, 0.33, 0.25], [-70, 63.5, 0.35, 0.18], [-73, 78, 0.32, 0.05], [-44, 60, 0.40, 0.22], [-20, 75, 0.45, 0.05],
+  [-80, -4, 0.19, 0.86], [-72, 12, 0.27, 0.76], [-35, -7, 0.47, 0.90], [-70, -18, 0.24, 0.99],
+  [-48, -26, 0.39, 1.06], [-73, -42, 0.23, 1.19], [-68, -55, 0.27, 1.29],
+  [-10, 52, 0.435, 0.34], [-9, 38, 0.43, 0.48], [-5.5, 36, 0.455, 0.505], [-5.5, 35.3, 0.455, 0.545], [5, 60, 0.49, 0.22], [25, 70, 0.56, 0.10],
+  [12, 45, 0.52, 0.41], [23, 37, 0.57, 0.50], [40, 46, 0.65, 0.39], [50, 40, 0.69, 0.47], [53.5, 40, 0.735, 0.47], [60, 68, 0.69, 0.13],
+  [-17, 15, 0.43, 0.70], [10, 4, 0.53, 0.80], [10, 36, 0.51, 0.56], [32, 31, 0.62, 0.565], [31, 36.5, 0.62, 0.50],
+  [51, 12, 0.75, 0.74], [43.3, 11.5, 0.705, 0.74], [44, 13, 0.725, 0.695], [40, -5, 0.70, 0.89], [18, -34, 0.57, 1.14], [32, -27, 0.66, 1.08],
+  [50, -16, 0.78, 0.98],
+  [59, 23, 0.76, 0.645], [77, 8, 0.85, 0.75], [68, 24, 0.79, 0.59], [90, 22, 0.905, 0.60], [74, 15, 0.82, 0.69], [80, 15, 0.875, 0.69],
+  [104, 1, 0.92, 0.81], [105, 10, 0.93, 0.72], [122, 30, 0.99, 0.53], [100, 75, 0.83, 0.08],
+  [141, 38, 1.05, 0.42], [135, 55, 0.97, 0.28], [160, 53, 1.05, 0.29], [190, 66, 1.07, 0.17],
+  [140, 72, 0.94, 0.09], [95, 5, 0.87, 0.79], [141, -3, 1.04, 0.86], [115, -8, 0.93, 0.90],
+  [114, -25, 0.84, 1.08], [131, -12, 0.94, 0.98], [142, -11, 1.00, 0.97], [153, -27, 1.06, 1.08],
+  [146, -39, 1.00, 1.18], [175, -40, 1.08, 1.24],
+]
+box = [0.02, 0.05, 0.98, 1.28]
+# Far from the rest of their countries: Svalbard, the Azores, Madeira, the Canaries, the
+# Balearics, the Galapagos and Hawaii.
+leave_out = ["NO-21", "PT-20", "PT-30", "ES-TF", "ES-GC", "ES-PM", "EC-W", "US-HI"]
+# Neighbours that would meet almost in a point. This makes their border long enough to see.
+touch = [
+  ["Alaska", "Rockies"],
+  ["Mesoamerica", "Orinoco"],
+  ["Andes", "Bahia"],
+  ["Scandinavia", "Rhine"],
+  ["Rhine", "Volga"],
+  ["Danube", "Anatolia"],
+  ["Nile", "Arabia"],
+  ["Persia", "Gobi"],
+  ["Gobi", "Ganges"],
+  ["Amur", "Yangtze"],
+  ["Mekong", "Sunda"],
+]
+seam = -168.9
+detail = 0.25
+evenness = 0.4
+# Straits that would be too narrow to see. The first of each pair makes room.
+apart = [
+  ["Rhine", "British Isles", 0.03],
+  ["Danube", "Iberia"],
+  ["Arabia", "Horn"],
+  ["Arabia", "Persia"],
+  ["Arabia", "Ganges"],
+]
+
+[[continents]]
+id = "north-america"
+name = "North America"
+bonus = 5
+label = [0.165, 0.045]
+territories = [
+  { name = "Alaska", land = ["US-AK"] },
+  { name = "Yukon", land = ["CA-YT", "CA-NT", "CA-NU"] },
+  { name = "Greenland", land = ["GRL"] },
+  { name = "St Lawrence", widen = 0.004, land = ["CAN"] },
+  { name = "Rockies", land = ["CA-BC", "CA-AB", "US-WA", "US-OR", "US-CA", "US-NV", "US-ID", "US-UT", "US-AZ", "US-NM", "US-CO", "US-WY", "US-MT"] },
+  { name = "Prairies", size = 1.2, land = ["CA-SK", "CA-MB", "US-ND", "US-SD", "US-NE", "US-KS", "US-OK", "US-TX", "US-MN", "US-IA", "US-MO", "US-AR", "US-LA", "US-WI", "US-IL"] },
+  { name = "Appalachia", land = ["US-MI", "US-IN", "US-OH", "US-KY", "US-TN", "US-MS", "US-AL", "US-GA", "US-FL", "US-SC", "US-NC", "US-VA", "US-WV", "US-MD", "US-DE", "US-DC", "US-PA", "US-NJ", "US-NY", "US-CT", "US-RI", "US-MA", "US-VT", "US-NH", "US-ME"] },
+  { name = "Mesoamerica", land = ["MEX", "GTM", "BLZ", "HND", "SLV", "NIC", "CRI", "PAN", "CUB"] },
+]
+
+[[continents]]
+id = "south-america"
+name = "South America"
+bonus = 3
+label = [0.41, 1.24]
+territories = [
+  { name = "Orinoco", land = ["COL", "VEN", "GUY", "SUR", "GUF"] },
+  { name = "Andes", size = 1.15, land = ["ECU", "PER", "BOL"] },
+  { name = "Amazon", land = ["BR-AM", "BR-AC", "BR-RO", "BR-RR", "BR-PA", "BR-AP", "BR-MT", "BR-TO", "BR-MA"] },
+  { name = "Bahia", land = ["BRA"] },
+  { name = "Patagonia", land = ["ARG", "CHL", "URY", "PRY"] },
+]
+
+[[continents]]
+id = "europe"
+name = "Europe"
+bonus = 4
+label = [0.59, 0.055]
+territories = [
+  { name = "British Isles", grow = 0.012, move = [-0.02, -0.035], land = ["GBR", "IRL"] },
+  { name = "Scandinavia", land = ["NOR", "SWE", "FIN", "DNK", "ISL", "EST", "LVA", "LTU"] },
+  { name = "Iberia", size = 1.3, land = ["ESP", "PRT"] },
+  { name = "Rhine", land = ["FRA", "BEL", "NLD", "LUX", "DEU", "CHE", "AUT", "CZE", "POL"] },
+  { name = "Danube", land = ["ITA", "SVK", "HUN", "SVN", "HRV", "BIH", "SRB", "KOS", "MNE", "MKD", "ALB", "GRC", "BGR", "ROU", "MDA", "UKR", "UA-43", "UA-40"] },
+  { name = "Volga", land = ["RUS:Northwestern", "RUS:Central", "RUS:Volga", "BLR"] },
+]
+
+[[continents]]
+id = "africa"
+name = "Africa"
+bonus = 4
+label = [0.632, 1.185]
+territories = [
+  { name = "Sahara", land = ["MAR", "SAH", "DZA", "TUN", "LBY", "MRT", "MLI", "NER"] },
+  { name = "Nile", land = ["EGY", "SDN", "TCD"] },
+  { name = "Guinea", land = ["SEN", "GMB", "GNB", "GIN", "SLE", "LBR", "CIV", "GHA", "TGO", "BEN", "NGA", "BFA", "CMR"] },
+  { name = "Horn", land = ["ETH", "ERI", "DJI", "SOM", "SOL", "KEN", "UGA", "SDS", "TZA"] },
+  { name = "Congo", land = ["CAF", "GAB", "GNQ", "COG", "COD", "RWA", "BDI", "AGO"] },
+  { name = "Kalahari", land = ["NAM", "BWA", "ZAF", "LSO", "SWZ", "ZWE", "ZMB", "MOZ", "MWI"] },
+  { name = "Madagascar", grow = 0.008, land = ["MDG"] },
+]
+
+[[continents]]
+id = "asia"
+name = "Asia"
+bonus = 8
+label = [0.84, 0.04]
+territories = [
+  { name = "Siberia", land = ["RUS"] },
+  { name = "Chukotka", land = ["RU-SA", "RU-CHU", "RU-KAM", "RU-MAG", "RU-KHA", "RU-SAK"] },
+  { name = "Steppe", land = ["KAZ", "UZB", "KGZ", "TJK", "TKM"] },
+  { name = "Gobi", land = ["MNG", "CN-NM", "CN-GS", "CN-NX", "CN-XJ"] },
+  { name = "Amur", size = 1.2, land = ["CN-HL", "CN-JL", "CN-LN", "PRK", "KOR", "RU-PRI", "RU-AMU", "RU-YEV"] },
+  { name = "Japan", grow = 0.012, move = [0.01, 0], land = ["JPN"] },
+  { name = "Anatolia", land = ["TUR", "SYR", "IRQ", "GEO", "ARM", "AZE"] },
+  { name = "Persia", land = ["IRN", "AFG"] },
+  { name = "Yangtze", land = ["CHN"] },
+  { name = "Arabia", land = ["SAU", "ISR", "PSX", "JOR", "LBN", "YEM", "OMN", "ARE", "QAT", "KWT"] },
+  { name = "Ganges", land = ["IND", "PAK", "BGD", "NPL", "BTN", "LKA", "KAS"] },
+  { name = "Mekong", land = ["MMR", "THA", "LAO", "KHM", "VNM"] },
+]
+
+[[continents]]
+id = "oceania"
+name = "Oceania"
+bonus = 2
+label = [0.85, 1.305]
+territories = [
+  { name = "Sunda", grow = 0.008, land = ["IDN", "MYS", "BRN", "SGP", "PHL", "TLS"] },
+  { name = "Papua", grow = 0.008, land = ["PNG", "ID-PA", "ID-PB"] },
+  { name = "Outback", land = ["AU-WA", "AU-NT", "AU-SA"] },
+  { name = "Tasman", grow = 0.006, land = ["AUS", "NZL"] },
+]

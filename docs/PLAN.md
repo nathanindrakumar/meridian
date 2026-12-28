@@ -195,18 +195,33 @@ v1 ships one original fictional map of 36–42 territories in 6 continents, stor
 - Continents of 4–12 territories. Bonuses start at roughly the number of border territories, then get tuned with the simulator.
 - Taps must be forgiving: if a tap misses every polygon, select the territory whose label point is nearest, within 30 px.
 - Sea routes between non-touching territories are drawn as thin dashed lines.
-- All territory and continent names are invented.
+- On fictional maps, all territory and continent names are invented.
 
 **More maps**
 
 Maps added after v1 follow the same targets, except that they may have 24–42 territories in 4–6 continents. Each one should look different at a glance and play differently.
 
-| Map | Territories | What sets it apart |
+There are two kinds of map, and Choose a Map has a section for each.
+
+| Fictional map | Territories | What sets it apart |
 | --- | --- | --- |
 | Meridian | 40 | The standard map: four lands, linked by sea |
 | Innermere | 40 | One land around an inland sea, with narrow necks between the continents |
 | Lantern Isles | 32 | Every continent is a group of islands |
 | Twinshore | 24 | Two coasts across a strait, for a shorter game |
+
+| Realistic map | Territories | What sets it apart |
+| --- | --- | --- |
+| Earth | 42 | The whole world. Two sea routes cross the Pacific, round the edge of the map |
+| South East Asia | 36 | A crowded mainland, and long chains of islands |
+| South Asia | 32 | One large land, from Afghanistan to Bangladesh, with a few islands |
+| British Isles | 36 | Britain and Ireland, with many ways across the Irish Sea |
+
+Realistic maps also follow these rules:
+
+- Shapes come from Natural Earth, which is in the public domain. Territories are groups of real provinces, states or counties. The groups, bonuses and sea routes are chosen for this game and never copied from another game's board. Everyday names such as Alaska and Japan are fine.
+- Small places are drawn larger than they are and big ones smaller, so that every territory can be read and tapped on a phone.
+- Territories are named after rivers, regions, states and cities. A disputed area is one territory rather than split between those who claim it, as Kashmir is on South Asia.
 
 **JSON format**
 
@@ -217,6 +232,7 @@ Coordinates run 0–1 across the map's width and height.
   "id": "meridian-world",
   "name": "Meridian",
   "description": "The original map. Four lands, linked by sea.",
+  "kind": "fictional",
   "version": 1,
   "aspectRatio": 0.75,
   "continents": [
@@ -236,6 +252,11 @@ Coordinates run 0–1 across the map's width and height.
 }
 ```
 
+`kind` is `fictional` or `realistic`. Two more fields are optional:
+
+- `islands` on a territory: a list of polygons, for any land apart from the main `polygon`. The label is always on the main one.
+- `wraps` on a map: `true` if its left edge meets its right one, as on a globe. A sea route then goes round the edge when that is shorter.
+
 **Generator (`tools/mapgen`, Python with numpy, scipy and shapely)**
 
 1. Define 3–5 landmass outlines as rough polygons.
@@ -244,7 +265,12 @@ Coordinates run 0–1 across the map's width and height.
 4. Simplify and slightly round each polygon, derive neighbours from shared edges, and add sea routes from a small hand-written overrides file.
 5. Write the JSON plus an SVG preview, and attach the preview to the pull request for review.
 
-A second script, `svg2map.py`, converts a hand-drawn SVG (one path per territory, named by `id`) into the same JSON. You can then refine shapes later in Figma or Inkscape.
+For a realistic map, two other steps replace 1 to 4:
+
+1. `land.py` groups real provinces into territories, as the map's settings say, and saves their shapes. Only this step needs the internet.
+2. `realmap.py` fits the shapes to the screen, evens out their sizes, smooths the coasts, and finds room for every badge and name.
+
+A second script, `svg2map.py`, converts a hand-drawn SVG (one path per territory, named by `id`) into the same JSON. You can then refine the shapes of a fictional map later in Figma or Inkscape.
 
 **Validation tests (run in CI)**
 
@@ -254,6 +280,7 @@ A second script, `svg2map.py`, converts a hand-drawn SVG (one path per territory
 - Every continent has at least 2 territories and a bonus above 0.
 - Every label point sits inside its polygon, and no polygon crosses itself (checked in the Python tool).
 - Territories that aren’t neighbours are far enough apart to see it (checked in the Python tool).
+- Badges and names leave enough of every sea route in view (checked in the Python tool).
 
 ## Visual and interaction design
 
@@ -368,7 +395,7 @@ Pass-and-play needs only per-seat setup and a handoff screen, because the board 
 **New game**
 
 - The main menu has a one-tap Quick Start (you against 3 Normal AIs) and a New Game screen.
-- New Game starts with the map: a small picture and its name. Tapping it opens Choose a Map, which shows a picture of every map. Quick Start always uses the standard map.
+- New Game starts with the map: a small picture and its name. Tapping it opens Choose a Map, which shows a picture of every map, first the fictional ones and then the realistic ones. Quick Start always uses the standard map.
 - New Game: 2–6 seats. Each seat is Human or AI, with a difficulty for AI, a name, and a unique colour.
 - Rule options, all off by default: Quick game (70% win), Manual setup, Classic fortify.
 
@@ -642,7 +669,7 @@ Decided: the repo is public for now, which also keeps macOS builds free in Phase
 
 **Backlog after web v1**
 
-- More maps. The map picker and the first three extra maps are done.
+- More maps. The map picker, three extra fictional maps and four realistic ones are done.
 - A stats screen: wins by difficulty, streaks, longest game.
 - Export and import a save as a code, as a backup and to move games between devices.
 - Sound effects, off by default.

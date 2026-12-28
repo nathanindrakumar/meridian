@@ -60,13 +60,24 @@ several minutes. Leave out `--weight` to try them all.
 
 ## The maps
 
+Fictional maps:
+
 | Meridian                                  | Innermere                             | Lantern Isles                                 | Twinshore                             |
 | ----------------------------------------- | ------------------------------------- | --------------------------------------------- | ------------------------------------- |
 | ![Meridian](docs/maps/meridian-world.svg) | ![Innermere](docs/maps/innermere.svg) | ![Lantern Isles](docs/maps/lantern-isles.svg) | ![Twinshore](docs/maps/twinshore.svg) |
 
+Realistic maps:
+
+| Earth                         | South East Asia                                   | South Asia                              | British Isles                                 |
+| ----------------------------- | ------------------------------------------------- | --------------------------------------- | --------------------------------------------- |
+| ![Earth](docs/maps/earth.svg) | ![South East Asia](docs/maps/south-east-asia.svg) | ![South Asia](docs/maps/south-asia.svg) | ![British Isles](docs/maps/british-isles.svg) |
+
+The realistic maps are made with [Natural Earth](https://www.naturalearthdata.com), free
+map data in the public domain.
+
 A Python tool draws each map from its settings file in
-[tools/mapgen/maps](tools/mapgen/maps), which holds the outlines, names, bonuses and sea
-routes. To change a map, edit that file and run:
+[tools/mapgen/maps](tools/mapgen/maps), which holds the names, bonuses, sea routes, and
+either outlines or lists of real places. To change a map, edit that file and run:
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -75,7 +86,7 @@ python tools/mapgen/mapgen.py innermere   # Writes the game's map file and the p
 python -m pytest tools/mapgen             # Checks the result.
 ```
 
-### Making a new map
+### Making a new fictional map
 
 1. Copy a settings file, and give the copy the map's new id as its name. Change the id,
    names and outlines inside, and leave `sea_routes` empty.
@@ -87,10 +98,34 @@ python -m pytest tools/mapgen             # Checks the result.
 4. Add the map to `MAPS` in [map.ts](src/core/map.ts). It then appears in the game.
 5. Compare the continents with `npm run sim -- --map your-map`, and adjust their bonuses.
 
-You can also draw a map by hand. Open its picture from `docs/maps` in Figma or Inkscape,
-move the shapes around while keeping their ids (`t01`, `t02` and so on), and export it as an
-SVG:
+You can also draw a fictional map by hand. Open its picture from `docs/maps` in Figma or
+Inkscape, move the shapes around while keeping their ids (`t01`, `t02` and so on), and
+export it as an SVG:
 
 ```bash
 python tools/mapgen/svg2map.py innermere drawing.svg
 ```
+
+### Making a new realistic map
+
+1. Copy the settings file of a realistic map, such as
+   [south-asia.toml](tools/mapgen/maps/south-asia.toml), and change what is inside. `land`
+   lists the places that make up a territory: `"IN-RJ"` is a state, `"IND:South"` a region
+   of a country, and `"IND"` all the rest of India. Leave `sea_routes`, `touch` and `apart`
+   empty for now.
+2. Run `python tools/mapgen/land.py your-map`. It downloads the real shapes and saves the
+   ones that the map needs. Do this again whenever you change a `land` list.
+3. Run `mapgen.py your-map`. It draws the picture in `docs/maps`, and says if anything can't
+   be reached or would be hard to see. These settings help to fix that:
+
+   | Setting            | What it does                                                                        |
+   | ------------------ | ----------------------------------------------------------------------------------- |
+   | `size = 1.3`       | Makes a territory 30% larger than it would be                                       |
+   | `grow = 0.01`      | Puts a rim of extra land around small islands, and joins them up                    |
+   | `move = [0.02, 0]` | Moves an island, here a little to the right                                         |
+   | `widen = 0.005`    | Takes a strip from the neighbours of a very thin territory                          |
+   | `touch`            | Pairs that need a longer border, because they almost meet in a point                |
+   | `apart`            | Pairs that need a wider strait between them. A number after the names says how wide |
+   | `evenness`         | 0 keeps the real sizes, and 1 makes every territory equally large                   |
+
+4. Then follow steps 4 and 5 above.

@@ -1,10 +1,14 @@
 /** Loads map files and checks that they make sense. */
+import britishIsles from '../maps/british-isles.json';
+import earth from '../maps/earth.json';
 import innermere from '../maps/innermere.json';
 import islet from '../maps/islet.json';
 import lanternIsles from '../maps/lantern-isles.json';
 import meridianWorld from '../maps/meridian-world.json';
+import southAsia from '../maps/south-asia.json';
+import southEastAsia from '../maps/south-east-asia.json';
 import twinshore from '../maps/twinshore.json';
-import type { Continent, MapDefinition, Point, Territory } from './types';
+import type { Continent, MapDefinition, MapKind, Point, Territory } from './types';
 
 // ---------------------------------------------------------------------------
 // Reading untyped JSON
@@ -42,6 +46,18 @@ function readPositive(value: unknown, where: string): number {
   return value;
 }
 
+function readBoolean(value: unknown, where: string): boolean {
+  if (typeof value !== 'boolean') fail(`${where} should be true or false`);
+  return value;
+}
+
+function readKind(value: unknown): MapKind {
+  if (value !== 'fictional' && value !== 'realistic') {
+    fail('kind should be fictional or realistic');
+  }
+  return value;
+}
+
 function readPoint(value: unknown, where: string): Point {
   const [x, y, ...rest] = readList(value, where);
   const onMap = (n: unknown): n is number => typeof n === 'number' && n >= 0 && n <= 1;
@@ -49,6 +65,12 @@ function readPoint(value: unknown, where: string): Point {
     fail(`${where} should be two numbers from 0 to 1`);
   }
   return [x, y];
+}
+
+function readOutline(value: unknown, where: string): Point[] {
+  const points = readList(value, where);
+  if (points.length < 3) fail(`${where} needs at least 3 points`);
+  return points.map((point) => readPoint(point, where));
 }
 
 function readContinent(value: unknown, index: number): Continent {
@@ -65,13 +87,15 @@ function readContinent(value: unknown, index: number): Continent {
 function readTerritory(value: unknown, index: number): Territory {
   const where = `territories[${index}]`;
   const data = readObject(value, where);
-  const polygon = readList(data.polygon, `${where}.polygon`);
-  if (polygon.length < 3) fail(`${where}.polygon needs at least 3 points`);
   return {
     id: readString(data.id, `${where}.id`),
     name: readString(data.name, `${where}.name`),
     continent: readString(data.continent, `${where}.continent`),
-    polygon: polygon.map((point) => readPoint(point, `${where}.polygon`)),
+    polygon: readOutline(data.polygon, `${where}.polygon`),
+    // Most territories are a single piece, and then the file leaves this out.
+    islands: readList(data.islands ?? [], `${where}.islands`).map((island) =>
+      readOutline(island, `${where}.islands`),
+    ),
     labelPoint: readPoint(data.labelPoint, `${where}.labelPoint`),
     neighbors: readList(data.neighbors, `${where}.neighbors`).map((id) =>
       readString(id, `${where}.neighbors`),
@@ -141,6 +165,7 @@ export function parseMap(json: unknown): MapDefinition {
     id: readString(data.id, 'id'),
     name: readString(data.name, 'name'),
     description: readString(data.description, 'description'),
+    kind: readKind(data.kind),
     version: readPositive(data.version, 'version'),
     aspectRatio: readPositive(data.aspectRatio, 'aspectRatio'),
     continents: readList(data.continents, 'continents').map(readContinent),
@@ -150,6 +175,7 @@ export function parseMap(json: unknown): MapDefinition {
       if (rest.length > 0) fail(`seaRoutes[${index}] should have two territories`);
       return [readString(a, `seaRoutes[${index}]`), readString(b, `seaRoutes[${index}]`)];
     }),
+    wraps: readBoolean(data.wraps ?? false, 'wraps'),
   };
   if (map.territories.length === 0) fail('there are no territories');
 
@@ -171,14 +197,19 @@ export function parseMap(json: unknown): MapDefinition {
 // ---------------------------------------------------------------------------
 
 /**
- * The maps that players choose from, in the order they are offered. They are checked once,
- * when the game loads. Add new maps here.
+ * The maps that players choose from, in the order they are offered: first the fictional
+ * ones, then the realistic ones. They are checked once, when the game loads. Add new maps
+ * here.
  */
 export const MAPS: MapDefinition[] = [
   meridianWorld,
   innermere,
   lanternIsles,
   twinshore,
+  earth,
+  southEastAsia,
+  southAsia,
+  britishIsles,
 ].map(parseMap);
 
 /** The id of the map for a game where nobody chose one. */

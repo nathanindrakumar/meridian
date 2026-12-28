@@ -5,7 +5,7 @@
 Each territory is one path whose id is t01, t02 and so on. Everything else in the drawing
 is ignored. Names, bonuses and sea routes still come from the map's settings file in
 tools/mapgen/maps. An easy way to start is to edit the map's picture in docs/maps, in
-Figma or Inkscape.
+Figma or Inkscape. This is only for fictional maps.
 """
 
 import argparse
@@ -63,6 +63,9 @@ def read_shapes(file, settings):
 
 
 def convert(file, settings):
+    if settings["kind"] == "realistic":
+        # Its shapes are real, and settings are enough to move, join or resize them.
+        raise MapError(f"{settings['id']} is a realistic map, so change its settings instead")
     shapes = read_shapes(file, settings)
     for territory_id, shape in zip(mapfile.territory_ids(settings), shapes, strict=True):
         if not shape.is_valid:

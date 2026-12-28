@@ -752,7 +752,7 @@ dialog .buttons button {
   outline: none;
 }
 
-.territory polygon {
+.territory path {
   fill: color-mix(in srgb, var(--player) 35%, var(--land));
   stroke: var(--background);
   stroke-width: 1.5;
@@ -801,7 +801,7 @@ dialog .buttons button {
 }
 
 /* The land itself stays solid, or the sea routes would show through it. */
-.territory.dimmed polygon {
+.territory.dimmed path {
   fill: color-mix(in srgb, var(--player) 12%, var(--land));
 }
 
@@ -814,7 +814,7 @@ dialog .buttons button {
   opacity: 0.45;
 }
 
-.territory:focus-visible polygon {
+.territory:focus-visible path {
   stroke: var(--text);
   stroke-width: 3;
 }

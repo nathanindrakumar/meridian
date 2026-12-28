@@ -2,7 +2,7 @@ import { useMemo, type MouseEvent } from 'react';
 import { getMap, type GameState, type Point, type Territory } from '../core';
 import { BattleEffects } from './BattleEffects';
 import { territoryLabel } from './describe';
-import { continentBorders } from './shapes';
+import { continentBorders, pathOf, routeLines } from './shapes';
 import { isBotTurn, useGameStore } from './store';
 import { nearestTo, targetsFor } from './taps';
 import { useReplay } from './useReplay';
@@ -50,8 +50,6 @@ export function MapView({ game }: { game: GameState }) {
     return [x, y - 3];
   };
 
-  const outlineOf = (territory: Territory) =>
-    territory.polygon.map((point) => place(point).join()).join(' ');
   const isPicked = (id: string) => id === selection.from || id === selection.to;
 
   /** Who holds a territory and with how many armies, or did, while a battle replays. */
@@ -91,11 +89,14 @@ export function MapView({ game }: { game: GameState }) {
       // Taps on a territory also reach the map underneath it, unless they are stopped there.
       onClick={botTurn ? skipBotTurn : tapSea}
     >
-      {map.seaRoutes.map(([a, b]) => {
-        const [x1, y1] = pointOf(a);
-        const [x2, y2] = pointOf(b);
-        return <line key={a + b} className="sea-route" {...{ x1, y1, x2, y2 }} />;
-      })}
+      {map.seaRoutes.flatMap((route) =>
+        routeLines(map, route).map(([start, end], index) => {
+          const [x1, y1] = place(start);
+          const [x2, y2] = place(end);
+          const key = `${route.join()} ${index}`;
+          return <line key={key} className="sea-route" {...{ x1, y1, x2, y2 }} />;
+        }),
+      )}
 
       {map.territories.map((territory) => {
         const { id } = territory;
@@ -122,7 +123,7 @@ export function MapView({ game }: { game: GameState }) {
               if (!botTurn) tap(id);
             }}
           >
-            <polygon points={outlineOf(territory)} />
+            <path d={pathOf(territory, place)} />
           </g>
         );
       })}
@@ -141,10 +142,10 @@ export function MapView({ game }: { game: GameState }) {
       {map.territories
         .filter(({ id }) => targets.has(id) || isPicked(id))
         .map((territory) => (
-          <polygon
+          <path
             key={territory.id}
             className={isPicked(territory.id) ? 'outline picked' : 'outline'}
-            points={outlineOf(territory)}
+            d={pathOf(territory, place)}
           />
         ))}
 

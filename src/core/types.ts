@@ -33,18 +33,25 @@ export interface Territory {
   name: string;
   /** The id of the continent it belongs to. */
   continent: string;
+  /** The outline of its main piece of land, which is where its label is. */
   polygon: Point[];
+  /** The outlines of any other islands that belong to it. */
+  islands: Point[][];
   /** Where the name and army count are drawn. */
   labelPoint: Point;
   /** Every territory reachable in one step, across land or by sea route. */
   neighbors: TerritoryId[];
 }
 
+/** An invented world, or real places. The map screen has a section for each. */
+export type MapKind = 'fictional' | 'realistic';
+
 export interface MapDefinition {
   id: string;
   name: string;
   /** One short line that says what sets this map apart. */
   description: string;
+  kind: MapKind;
   version: number;
   /** Width divided by height. */
   aspectRatio: number;
@@ -52,6 +59,8 @@ export interface MapDefinition {
   territories: Territory[];
   /** The neighbour pairs that don't touch, which are drawn as dashed lines. */
   seaRoutes: [TerritoryId, TerritoryId][];
+  /** Whether a sea route may leave on the left and come back on the right, as on a globe. */
+  wraps: boolean;
 }
 
 // ---------------------------------------------------------------------------

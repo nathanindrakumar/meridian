@@ -33,6 +33,7 @@ def small_settings():
         "id": "small",
         "name": "Small",
         "description": "Four squares.",
+        "kind": "fictional",
         "version": 1,
         "aspect_ratio": 1.0,
         "sea_routes": [],
@@ -75,6 +76,10 @@ def test_the_preview_converts_back_to_the_same_map(settings, world, tmp_path):
     """So the preview can be the starting point for a hand-drawn version."""
     copy_of_preview = tmp_path / "drawing.svg"
     copy_of_preview.write_text(mapfile.to_svg(world))
+    if settings["kind"] == "realistic":
+        with pytest.raises(mapfile.MapError, match="realistic"):
+            svg2map.convert(copy_of_preview, settings)
+        return
     again = svg2map.convert(copy_of_preview, settings)
     mapfile.check(again)
     for before, after in zip(world["territories"], again["territories"], strict=True):
@@ -111,6 +116,51 @@ def test_a_sea_route_makes_neighbours():
     world = mapfile.build(settings, shapes)
     assert world["territories"][3]["neighbors"] == ["t03"]
     mapfile.check(world)
+
+
+def test_a_sea_route_can_use_names():
+    settings = small_settings()
+    settings["sea_routes"] = [["R", "S"]]
+    shapes = squares()
+    shapes[3] = box(0.8, 0.2, 1, 0.5)
+    assert mapfile.build(settings, shapes)["seaRoutes"] == [["t03", "t04"]]
+
+
+def test_a_territory_can_have_islands():
+    shapes = squares()
+    # P gets a second island, which touches S on the other side of the map.
+    shapes[0] = [box(0, 0.2, 0.25, 0.5), box(0.8, 0.5, 1, 0.7)]
+    world = mapfile.build(small_settings(), shapes)
+    first = world["territories"][0]
+    assert len(first["islands"]) == 1
+    assert first["neighbors"] == ["t02", "t04"]
+    assert mapfile.shapes_of(world)["t01"].area == pytest.approx(0.25 * 0.3 + 0.2 * 0.2)
+    assert mapfile.to_svg(world).count(" Z M") == 1
+    assert "islands" not in world["territories"][1]
+    mapfile.check(world)
+
+
+def test_a_badge_may_hang_over_the_sea_but_not_over_other_land():
+    settings = small_settings()
+    settings["sea_routes"] = [["t03", "t04"]]
+    shapes = squares()
+    shapes[3] = box(0.85, 0.2, 0.9, 0.5)  # Narrower than its badge, with sea all round.
+    mapfile.check(mapfile.build(settings, shapes))
+    shapes[3] = box(0.755, 0.2, 0.805, 0.5)
+    with pytest.raises(mapfile.MapError, match="t04.*narrow"):
+        mapfile.check(mapfile.build(settings, shapes))
+
+
+def test_a_sea_route_can_go_round_the_edge():
+    settings = small_settings() | {"sea_routes": [["t01", "t04"]]}
+    # Straight across, this route would cross t02 and t03.
+    with pytest.raises(mapfile.MapError, match="crosses t02"):
+        mapfile.check(mapfile.build(settings, squares()))
+    world = mapfile.build(settings | {"wraps": True}, squares())
+    mapfile.check(world)
+    left, right = (Point(x, 0.35) for x in (0.125, 0.875))
+    ends = [list(line.coords) for line in mapfile.route_lines(world, left, right)]
+    assert ends == [[(0.125, 0.35), (-0.125, 0.35)], [(1.125, 0.35), (0.875, 0.35)]]
 
 
 # Each case damages a good map, and names what the error should mention.
@@ -169,6 +219,28 @@ def test_check_catches_a_sea_route_drawn_over_other_land():
     settings["sea_routes"] = [["t01", "t04"]]
     with pytest.raises(mapfile.MapError, match="t01.*t04.*crosses t02"):
         mapfile.check(mapfile.build(settings, squares()))
+
+
+def test_check_catches_a_sea_route_hidden_by_a_label():
+    settings = small_settings()
+    settings["sea_routes"] = [["t02", "t03"], ["t03", "t04"]]
+    shapes = squares()
+    shapes[2] = box(0.52, 0.2, 0.74, 0.5)
+    shapes[3] = box(0.78, 0.2, 1, 0.5)
+    world = mapfile.build(settings, shapes)
+    assert mapfile.seen(world, "t02", "t03") == pytest.approx(0.02, abs=0.001)
+    with pytest.raises(mapfile.MapError, match="t02.*t03.*hard to see"):
+        mapfile.check(world)
+
+    # A wider strait shows enough of the route, but not when a name lies over it.
+    shapes[2] = box(0.54, 0.2, 0.74, 0.5)
+    world = mapfile.build(settings, shapes)
+    mapfile.check(world)
+    middle = [(0.12, 0.35), (0.46, 0.31), (0.58, 0.31 + 2 * mapfile.NAME_DOWN), (0.89, 0.35)]
+    world = mapfile.build(settings, shapes, middle)
+    world["territories"][1]["name"] = "Wolverhampton"
+    with pytest.raises(mapfile.MapError, match="t02.*t03.*hard to see"):
+        mapfile.check(world)
 
 
 def test_a_map_with_a_problem_still_gets_a_picture_but_not_into_the_game(tmp_path):
@@ -267,6 +339,11 @@ def test_finds_seeds_that_make_a_clear_map(monkeypatch):
         assert score >= 1
         continent["seed"] = seed
     mapfile.check(mapgen.generate(settings))
+
+
+def test_realistic_maps_have_no_seeds():
+    with pytest.raises(mapfile.MapError, match="no seeds"):
+        list(find_seeds.find(small_settings() | {"kind": "realistic"}, None))
 
 
 def test_the_preview_shows_every_continent_however_many_there_are():

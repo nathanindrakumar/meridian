@@ -97,35 +97,52 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await tap(page, /^Meridian.*Change$/);
 
     await expect(title).toHaveText('Choose a map');
-    const maps = page.getByRole('list', { name: 'Maps' }).getByRole('button');
-    await expect(maps).toHaveText([/^Meridian/, /^Innermere/, /^Lantern Isles/, /^Twin/]);
-    await expect(maps.first()).toHaveAttribute('aria-pressed', 'true');
+    const section = (name: string) =>
+      page.getByRole('list', { name }).getByRole('button');
+    const fictional = section('Fictional maps');
+    const realistic = section('Realistic maps');
+    await expect(fictional).toHaveText([
+      /^Meridian/,
+      /^Innermere/,
+      /^Lantern Isles/,
+      /^Twinshore/,
+    ]);
+    await expect(realistic).toHaveText([
+      /^Earth/,
+      /^South East Asia/,
+      /^South Asia/,
+      /^British Isles/,
+    ]);
+    await expect(fictional.first()).toHaveAttribute('aria-pressed', 'true');
     await expectNoSidewaysScrolling(page);
     await shot('maps');
+    await realistic.last().scrollIntoViewIfNeeded();
+    await shot('maps-realistic');
     // Going back changes nothing.
     await tap(page, 'Back');
     await expect(page.getByRole('button', { name: /^Meridian.*Change$/ })).toBeVisible();
 
     await tap(page, /Change$/);
-    await maps.last().tap();
+    await realistic.last().tap();
     await expect(title).toHaveText('New game');
     // The last map is further down, but the next screen starts at the top.
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     await expect(page.getByLabel('Name of player 1')).toHaveValue('Ana');
     await expect(page.getByLabel('Name of player 4')).toHaveCount(0);
     await shot('new-game-map');
-    await tap(page, /^Twinshore.*Change$/);
-    await expect(maps.last()).toHaveAttribute('aria-pressed', 'true');
-    await maps.last().tap();
+    await tap(page, /^British Isles.*Change$/);
+    await expect(realistic.last()).toHaveAttribute('aria-pressed', 'true');
+    await expect(fictional.first()).toHaveAttribute('aria-pressed', 'false');
+    await realistic.last().tap();
 
     await tap(page, 'Start game');
     expect(await waitForMe(page)).toBe('my turn');
-    expect(await board(page)).toHaveLength(24);
-    expect((await saved(page)).game.mapId).toBe('twinshore');
+    expect(await board(page)).toHaveLength(36);
+    expect((await saved(page)).game.mapId).toBe('british-isles');
     await page.reload();
     await tap(page, /^Resume/);
     expect(await waitForMe(page)).toBe('my turn');
-    expect(await board(page)).toHaveLength(24);
+    expect(await board(page)).toHaveLength(36);
   });
 }
 
@@ -160,10 +177,19 @@ async function expectReadableNames(page: Page): Promise<void> {
 
 // Whole games are played elsewhere, and the rules are the same on every map. What differs
 // is the drawing, so this looks at that and plays the first few rounds.
-for (const name of ['Meridian', 'Innermere', 'Lantern Isles', 'Twinshore']) {
+for (const name of [
+  'Meridian',
+  'Innermere',
+  'Lantern Isles',
+  'Twinshore',
+  'Earth',
+  'South East Asia',
+  'South Asia',
+  'British Isles',
+]) {
   test(`playing on ${name}`, async ({ page }, testInfo) => {
     const shot = (mode: string) =>
-      screenshot(page, testInfo, `${name.toLowerCase().replace(' ', '-')}-${mode}`);
+      screenshot(page, testInfo, `${name.toLowerCase().replaceAll(' ', '-')}-${mode}`);
     await openMenu(page, 0.4);
     await tap(page, 'New game');
     await tap(page, /Change$/);

@@ -2,6 +2,7 @@
   "id": "twinshore",
   "name": "Twinshore",
   "description": "Two coasts, face to face. Usually a shorter game.",
+  "kind": "fictional",
   "version": 1,
   "aspectRatio": 0.75,
   "continents": [

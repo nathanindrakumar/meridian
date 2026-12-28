@@ -2,6 +2,7 @@
   "id": "lantern-isles",
   "name": "Lantern Isles",
   "description": "Scattered islands. Every crossing counts.",
+  "kind": "fictional",
   "version": 1,
   "aspectRatio": 0.75,
   "continents": [
