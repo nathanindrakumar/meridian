@@ -26,7 +26,7 @@ sea_routes = [
   ["t19", "t22"], # Tallowick to Emberay
   ["t23", "t25"], # Anchorhold to Barrelby
   ["t24", "t27"], # Mastholm to Rudderow
-  ["t28", "t29"], # Foamcrest to Rippleton
+  ["t28", "t29"], # Foamcrest to Neapton
   # From one group to the next.
   ["t04", "t07"], # Skuahead to Pearlhook
   ["t06", "t11"], # Pufflet to Limpetsey
@@ -116,11 +116,11 @@ outline = [[0.29, 0.94], [0.42, 0.93], [0.47, 1.04], [0.45, 1.20], [0.36, 1.26],
 id = "tidewatch"
 name = "Tidewatch"
 bonus = 3
-seed = 4
+seed = 40
 label = [0.78, 1.30]
 [[continents.islands]]
 territories = ["Foamcrest"]
 outline = [[0.57, 0.93], [0.68, 0.93], [0.70, 1.02], [0.62, 1.07], [0.55, 1.01]]
 [[continents.islands]]
-territories = ["Rippleton", "Undertow", "Ebbsworth", "Neapton"]
-outline = [[0.78, 0.98], [0.93, 0.97], [0.97, 1.10], [0.92, 1.23], [0.78, 1.26], [0.64, 1.22], [0.65, 1.13], [0.76, 1.09]]
+territories = ["Neapton", "Undertow", "Ebbsworth", "Rippleton"]
+outline = [[0.74, 0.975], [0.95, 0.965], [0.98, 1.10], [0.94, 1.23], [0.78, 1.27], [0.63, 1.23], [0.64, 1.12], [0.74, 1.08]]
