@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { nearestTo, NOTHING, tapTerritory, targetsFor } from '../../src/app/taps';
+import type { GameState } from '../../src/core';
 import { position } from '../helpers/game';
 
 describe('tapping while placing armies', () => {
   const state = position(3, { i01: [0, 1] }, { phase: 'reinforce', armiesToPlace: 3 });
 
   it('adds one army to your own territory', () => {
-    expect(tapTerritory(state, NOTHING, 'i01')).toEqual({
+    expect(tapTerritory(state, NOTHING, 'i01')).toMatchObject({
       selection: { from: 'i01', to: null },
       action: { type: 'place', player: 0, territory: 'i01', count: 1 },
     });
@@ -32,9 +33,9 @@ describe('tapping while attacking', () => {
 
   it('picks a source, then a target, without acting yet', () => {
     const first = tapTerritory(state, NOTHING, 'i01');
-    expect(first).toEqual({ selection: from('i01'), action: null });
+    expect(first).toMatchObject({ selection: from('i01'), action: null });
     const second = tapTerritory(state, first.selection, 'i02');
-    expect(second).toEqual({ selection: { from: 'i01', to: 'i02' }, action: null });
+    expect(second).toMatchObject({ selection: { from: 'i01', to: 'i02' }, action: null });
   });
 
   it('lists the targets to highlight', () => {
@@ -53,7 +54,7 @@ describe('tapping while attacking', () => {
     ['a territory that is out of reach', 'i07'],
     ['your own territory with 1 army', 'i03'],
   ])('clears the choice after tapping %s', (_name, id) => {
-    expect(tapTerritory(state, from('i01'), id)).toEqual({
+    expect(tapTerritory(state, from('i01'), id)).toMatchObject({
       selection: NOTHING,
       action: null,
     });
@@ -96,13 +97,41 @@ it('forgives a tap that just misses, by picking the nearest label in reach', () 
 it('ignores taps while armies are moving in, and after the game', () => {
   const conquest = { from: 'i01', to: 'i02', moved: 1 };
   const occupy = position(3, { i01: [0, 4], i02: [0, 1] }, { phase: 'occupy', conquest });
-  expect(tapTerritory(occupy, NOTHING, 'i01')).toEqual({
+  expect(tapTerritory(occupy, NOTHING, 'i01')).toMatchObject({
     selection: NOTHING,
     action: null,
   });
   const over = position(3, { i01: [0, 4] }, { phase: 'gameOver', winner: 0 });
-  expect(tapTerritory(over, NOTHING, 'i01')).toEqual({
+  expect(tapTerritory(over, NOTHING, 'i01')).toMatchObject({
     selection: NOTHING,
     action: null,
+  });
+});
+
+describe('refusing a tap', () => {
+  const refused = (state: GameState, id: string, from: string | null = null) =>
+    tapTerritory(state, { from, to: null }, id).refused;
+  const attacking = position(3, { i01: [0, 4], i03: [0, 1] });
+
+  it('refuses a tap that can do nothing', () => {
+    const placing = position(
+      3,
+      { i01: [0, 1] },
+      { phase: 'reinforce', armiesToPlace: 3 },
+    );
+    expect(refused(placing, 'i02')).toBe(true);
+    expect(refused(placing, 'i01')).toBe(false);
+    expect(refused(attacking, 'i03')).toBe(true);
+    expect(refused(attacking, 'i12')).toBe(true);
+  });
+
+  it('accepts a source, a target, and a second tap to let go', () => {
+    expect(refused(attacking, 'i01')).toBe(false);
+    expect(refused(attacking, 'i02', 'i01')).toBe(false);
+    expect(refused(attacking, 'i01', 'i01')).toBe(false);
+  });
+
+  it('keeps still once the game is over', () => {
+    expect(refused({ ...attacking, phase: 'gameOver' }, 'i01')).toBe(false);
   });
 });

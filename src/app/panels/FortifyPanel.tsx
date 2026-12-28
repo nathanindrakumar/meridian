@@ -17,8 +17,8 @@ export function FortifyPanel({ game }: { game: GameState }) {
       <h2 data-testid="phase">Fortify</h2>
       <p>
         {from
-          ? `Tap where to send armies from ${territoryName(game, from)}.`
-          : 'Tap a territory to move armies from, or end your turn.'}
+          ? `Pick where to move armies from ${territoryName(game, from)}.`
+          : 'Move armies once, or end your turn.'}
       </p>
       <div className="buttons">
         <EndPhase game={game} />
@@ -46,12 +46,12 @@ function FortifyMove({ game, from, to }: MoveProps) {
       <CountSlider min={1} max={max} value={count} onChange={setCount} />
       <div className="buttons">
         <button
-          className="notice"
+          className="primary"
           onClick={() => act({ type: 'fortify', player, from, to, count })}
         >
           Move {count}, end turn
         </button>
-        <EndPhase game={game} />
+        <EndPhase game={game} quiet />
       </div>
     </>
   );

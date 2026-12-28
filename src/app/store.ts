@@ -18,7 +18,9 @@ import {
   type Seat,
   type TerritoryId,
 } from '../core';
+import { battleFrom, type Battle } from './battle';
 import { describeEvents } from './describe';
+import { haptic } from './haptic';
 import { NOTHING, tapTerritory, type Selection } from './taps';
 
 export interface NewGame {
@@ -34,6 +36,10 @@ interface GameStore {
   selection: Selection;
   /** What has happened, newest last. */
   log: string[];
+  /** The latest battle, for the map to replay. */
+  battle: Battle | null;
+  /** The latest tap, if it couldn't do anything. The id is different every time. */
+  refusal: { id: number; territory: TerritoryId } | null;
 
   startGame: (options: NewGame) => void;
   quit: () => void;
@@ -102,39 +108,52 @@ function selectAfter(before: GameState, after: GameState, action: Action): Selec
   }
 }
 
+type Progress = Pick<GameStore, 'game' | 'log' | 'selection' | 'battle'>;
+
 /** Applies an action, and returns everything in the store that changes with it. */
 function advance(
   game: GameState,
-  log: string[],
+  { log, battle }: Pick<Progress, 'log' | 'battle'>,
   action: Action,
-): Pick<GameStore, 'game' | 'log' | 'selection'> {
+): Progress {
   const { state, events } = applyAction(game, action);
   return {
     game: state,
     log: [...log, ...describeEvents(game, events)].slice(-LOG_LENGTH),
     selection: selectAfter(game, state, action),
+    // Between battles, keep the last one, so that its animation can finish.
+    battle: battleFrom(game, events) ?? battle,
   };
 }
 
-// create() makes the store. `set` changes some of its fields and `get` reads them.
-export const useGameStore = create<GameStore>()((set, get) => ({
+/** The store before any game has started. */
+const EMPTY = {
   game: null,
   selection: NOTHING,
   log: [],
+  battle: null,
+  refusal: null,
+};
+
+// create() makes the store. `set` changes some of its fields and `get` reads them.
+export const useGameStore = create<GameStore>()((set, get) => ({
+  ...EMPTY,
 
   startGame: (options) => {
     const { seed } = options;
     const game = createGame({ mapId: 'meridian-world', seats: makeSeats(options), seed });
-    set({ game, selection: NOTHING, log: [] });
+    set({ ...EMPTY, game });
   },
 
-  quit: () => set({ game: null, selection: NOTHING, log: [] }),
+  quit: () => set(EMPTY),
 
   act: (action) => {
-    const { game, log } = get();
+    const { game } = get();
     if (!game || isBotTurn(game)) return;
     try {
-      set(advance(game, log, action));
+      const next = advance(game, get(), action);
+      set(next);
+      haptic(next.game?.phase === 'occupy' ? 'conquered' : 'tap');
     } catch (error) {
       // A tap can arrive just after the position has changed. The engine refuses the
       // move, and nothing happens. Any other error is a bug, so let it through.
@@ -143,19 +162,23 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   },
 
   tap: (id) => {
-    const { game, selection, act } = get();
+    const { game, selection, refusal, act } = get();
     if (!game || isBotTurn(game)) return;
     const result = tapTerritory(game, selection, id);
-    set({ selection: result.selection });
+    set({
+      selection: result.selection,
+      refusal: result.refused ? { id: (refusal?.id ?? 0) + 1, territory: id } : null,
+    });
+    if (result.refused) haptic('refused');
     if (result.action) act(result.action);
   },
 
   clearSelection: () => set({ selection: NOTHING }),
 
   playBotMove: () => {
-    const { game, log } = get();
+    const { game } = get();
     if (!game || !isBotTurn(game)) return;
-    set(advance(game, log, chooseAction(game)));
+    set(advance(game, get(), chooseAction(game)));
   },
 
   skipBotTurn: () => {
@@ -163,14 +186,15 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     if (!game || !isBotTurn(game)) return;
     // Works on a local copy, so that the screen is redrawn once and not for every move.
     const bot = game.currentPlayer;
-    let next = { game: game as GameState | null, log: get().log, selection: NOTHING };
+    let next: Progress = get();
     while (
       next.game &&
       isBotTurn(next.game) &&
       (next.game.currentPlayer === bot || !humanIsPlaying(next.game))
     ) {
-      next = advance(next.game, next.log, chooseAction(next.game));
+      next = advance(next.game, next, chooseAction(next.game));
     }
-    set(next);
+    // There is no time to watch the battles, so leave them out.
+    set({ ...next, battle: null });
   },
 }));

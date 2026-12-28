@@ -50,7 +50,7 @@ export function CardsPanel({ game, onClose }: { game: GameState; onClose: () => 
         {hand.map((card) => (
           <button
             key={card.id}
-            className={isOwned(card) ? 'owned' : ''}
+            className={`card ${isOwned(card) ? 'owned' : ''}`}
             aria-pressed={picked.includes(card)}
             aria-label={
               `${card.suit}` +
@@ -59,7 +59,7 @@ export function CardsPanel({ game, onClose }: { game: GameState; onClose: () => 
             }
             onClick={() => toggle(card)}
           >
-            {SYMBOLS[card.suit]}{' '}
+            <span>{SYMBOLS[card.suit]}</span>
             {card.territory ? territoryName(game, card.territory) : 'Wild'}
           </button>
         ))}
