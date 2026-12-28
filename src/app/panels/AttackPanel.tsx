@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { battleOdds, type GameState } from '../../core';
 import { territoryName } from '../describe';
+import { useSettings } from '../settings';
 import { useGameStore } from '../store';
 import { EndPhase } from './EndPhase';
 
 /** Choosing an attack, and how to roll for it. */
 export function AttackPanel({ game }: { game: GameState }) {
   const { act, selection } = useGameStore();
+  const showOdds = useSettings((store) => store.showOdds);
   // Null means "as many as possible", which stays right as the armies shrink.
   const [chosenDice, setChosenDice] = useState<number | null>(null);
 
@@ -41,7 +43,11 @@ export function AttackPanel({ game }: { game: GameState }) {
       <h2 data-testid="phase">
         Attack: {territoryName(game, from)} {mine} → {territoryName(game, to)} {theirs}
       </h2>
-      <p>{chance}% chance of winning a blitz</p>
+      <p>
+        {showOdds
+          ? `${chance}% chance of winning a blitz`
+          : 'Roll once, or blitz to the end.'}
+      </p>
       <div className="buttons">
         <span className="dice" role="group" aria-label="Dice to roll">
           {[1, 2, 3].slice(0, game.rules.maxAttackDice).map((count) => (

@@ -1,0 +1,220 @@
+import { expect, test, type Page } from '@playwright/test';
+import { openMenu, phase, playTurn, screenshot, waitForMe } from './helpers';
+
+const tap = (page: Page, name: string | RegExp) =>
+  page.getByRole('button', { name, exact: typeof name === 'string' }).tap();
+
+/** What VoiceOver would read for every territory: its name, owner and armies. */
+const board = (page: Page) =>
+  page
+    .locator('svg.map [role="button"]')
+    .evaluateAll((all) => all.map((each) => each.getAttribute('aria-label')));
+
+/** The saved game, as the app stored it. */
+const saved = (page: Page) =>
+  page.evaluate(() => JSON.parse(localStorage.getItem('meridian.save') ?? 'null'));
+
+async function expectNoSidewaysScrolling(page: Page): Promise<void> {
+  const extra = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(extra).toBe(0);
+}
+
+test('the menu screens cope with very large text', async ({ page }, testInfo) => {
+  await openMenu(page);
+  await page.addStyleTag({ content: 'html { font-size: 30px !important }' });
+  await expectNoSidewaysScrolling(page);
+  await tap(page, 'Settings');
+  await expectNoSidewaysScrolling(page);
+  await screenshot(page, testInfo, 'settings-large');
+  await tap(page, 'Back');
+  await tap(page, 'New game');
+  await expectNoSidewaysScrolling(page);
+  await screenshot(page, testInfo, 'new-game-large');
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`every menu screen, in ${colorScheme} mode`, async ({ page }, testInfo) => {
+    const shot = (name: string) => screenshot(page, testInfo, `${name}-${colorScheme}`);
+    await page.emulateMedia({ colorScheme });
+    await openMenu(page, 0.17);
+
+    await tap(page, 'Settings');
+    await expectNoSidewaysScrolling(page);
+    await shot('settings');
+    await tap(page, 'Back');
+
+    await tap(page, 'New game');
+    await page.getByLabel('Type of player 2').selectOption('human');
+    await page.getByLabel('Name of player 1').fill('Ana');
+    await page.getByLabel('Name of player 2').fill('Ben');
+    await page.getByRole('switch', { name: /Quick game/ }).tap();
+    await expectNoSidewaysScrolling(page);
+    await shot('new-game');
+    await tap(page, 'Start game');
+    expect(await waitForMe(page)).toBe('handoff');
+    await shot('pass');
+    await tap(page, 'Ready');
+
+    await tap(page, 'Menu');
+    await expect(page.getByRole('button', { name: /^Resume/ })).toHaveText(
+      /Round 1, just now.*Ana/,
+    );
+    await shot('resume');
+    await tap(page, 'Quick start');
+    await expect(page.getByRole('dialog')).toHaveText(/replaces the one/);
+    await shot('replace');
+    // Cancelling keeps the game.
+    await tap(page, 'Cancel');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await tap(page, /^Resume/);
+    expect(await waitForMe(page)).toBe('handoff');
+  });
+}
+
+test('closing the app in the middle of an attack loses nothing', async ({ page }) => {
+  await openMenu(page, 0.17);
+  await tap(page, 'Quick start');
+  await waitForMe(page);
+  await page.getByRole('button', { name: /^Winterdeep/ }).tap();
+  await tap(page, /^All/);
+  await tap(page, 'End phase');
+  await page.getByRole('button', { name: /^Winterdeep/ }).tap();
+  await page.getByRole('button', { name: /^Fennimoor/ }).tap();
+  await tap(page, 'Blitz');
+  // Fennimoor has fallen, and the armies haven't moved in yet.
+  await expect(phase(page)).toHaveText('You took Fennimoor');
+  const before = { board: await board(page), game: (await saved(page)).game };
+  expect(before.board).toHaveLength(40);
+
+  await page.reload();
+  await tap(page, /^Resume/);
+  await expect(phase(page)).toHaveText('You took Fennimoor');
+  expect({ board: await board(page), game: (await saved(page)).game }).toEqual(before);
+  await tap(page, /^Move in/);
+  await expect(phase(page)).toHaveText(/Attack/);
+});
+
+test('a broken save gives a message, and a new game still starts', async ({ page }) => {
+  await openMenu(page);
+  await page.evaluate(() =>
+    localStorage.setItem('meridian.save', '{"savedAt":1,"game":{"schemaVersion":0}}'),
+  );
+  await page.reload();
+  await expect(page.getByRole('alert')).toHaveText(/can’t be opened/);
+  await expect(page.getByRole('button', { name: /^Resume/ })).toHaveCount(0);
+  await tap(page, 'Quick start');
+  await expect(phase(page)).toBeVisible();
+  await tap(page, 'Menu');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('settings take effect, and are still there after a reload', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await openMenu(page, 0.17);
+  await tap(page, 'Settings');
+  await page.getByText('Instant', { exact: true }).tap();
+  await page.getByText('Dark', { exact: true }).tap();
+  await page.getByRole('switch', { name: /Battle odds/ }).tap();
+  await page.getByRole('switch', { name: /Confirm/ }).tap();
+  await page.reload();
+
+  const background = (color: string) =>
+    expect(page.locator('body')).toHaveCSS('background-color', color);
+  await background('rgb(18, 20, 23)');
+  await expect(page.locator('meta[data-mode="dark"]')).toHaveAttribute('media', 'all');
+  await expect(page.locator('meta[data-mode="light"]')).toHaveAttribute(
+    'media',
+    'not all',
+  );
+  await tap(page, 'Settings');
+  await expect(page.getByRole('radio', { name: 'Instant' })).toBeChecked();
+  await page.getByText('Light', { exact: true }).tap();
+  await background('rgb(244, 242, 237)');
+  // "Light" and "Dark" win over the phone's own setting, and "System" follows it.
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await background('rgb(244, 242, 237)');
+  await page.getByText('System', { exact: true }).tap();
+  await background('rgb(18, 20, 23)');
+  await tap(page, 'Back');
+
+  // Instant: two bots play before you in this game, without anyone tapping Skip.
+  await tap(page, 'Quick start');
+  await expect(phase(page)).toHaveText(/^Reinforce/, { timeout: 1000 });
+  await page.getByRole('button', { name: /^Winterdeep/ }).tap();
+  await tap(page, /^All/);
+  // Confirm: the first tap only asks.
+  await tap(page, 'End phase');
+  const question = page.getByRole('dialog');
+  await expect(question).toHaveText(/End the reinforce phase/);
+  await tap(page, 'Cancel');
+  await expect(phase(page)).toHaveText(/^Reinforce/);
+  await tap(page, 'End phase');
+  await question.getByRole('button', { name: 'End phase' }).tap();
+  // Battle odds: hidden.
+  await page.getByRole('button', { name: /^Winterdeep/ }).tap();
+  await page.getByRole('button', { name: /^Fennimoor/ }).tap();
+  await expect(page.getByRole('button', { name: 'Blitz' })).toBeVisible();
+  await expect(page.getByText(/% chance/)).toHaveCount(0);
+});
+
+test('two people and two bots play a whole game, passing the phone', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openMenu(page, 0.6);
+  await tap(page, 'New game');
+  await page.getByLabel('Type of player 2').selectOption('human');
+  await page.getByLabel('Name of player 1').fill('Ana');
+  await page.getByLabel('Name of player 2').fill('Ben');
+  await page.getByLabel('Type of player 3').selectOption('easy');
+  await page.getByRole('switch', { name: /Quick game/ }).tap();
+  await tap(page, 'Start game');
+
+  const colors: Record<string, string> = { Ana: 'Blue', Ben: 'Vermillion' };
+  let playing = '';
+  let handoffs = 0;
+  for (;;) {
+    const now = await waitForMe(page);
+    if (now === 'over') break;
+    if (now === 'handoff') {
+      const card = page.getByRole('dialog', { name: 'Pass the phone' });
+      const text = (await card.getByRole('heading').textContent()) ?? '';
+      const next = text.replace('Pass to ', '');
+      expect(next).not.toBe(playing);
+      // The next player's cards, and every other control, stay out of reach.
+      await expect(page.locator('main')).toHaveAttribute('inert');
+      await expect(page.locator('.controls')).toBeHidden();
+      await card.getByRole('button', { name: 'Ready' }).tap();
+      await expect(card).toHaveCount(0);
+      playing = next;
+      handoffs += 1;
+    }
+    const { game } = await saved(page);
+    // The person holding the phone is the one whose turn it is.
+    expect(game.players[game.currentPlayer].name).toBe(playing);
+    await playTurn(page, colors[playing] ?? '');
+  }
+  expect(handoffs).toBeGreaterThan(2);
+  await expect(page.getByRole('heading', { name: /won/ })).toBeVisible();
+  await expect.poll(() => saved(page)).toBeNull();
+});
+
+test('placing the starting armies yourself', async ({ page }, testInfo) => {
+  await openMenu(page, 0.17);
+  await tap(page, 'New game');
+  await tap(page, 'Remove player 4');
+  await tap(page, 'Remove player 3');
+  await expect(page.getByText(/Neutral side/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove player 1' })).toBeDisabled();
+  await page.getByRole('switch', { name: /Manual setup/ }).tap();
+  await tap(page, 'Start game');
+  // 38 armies each (40, scaled down to this map), of which 13 are out already.
+  await expect(phase(page)).toHaveText('You: 25 armies to place');
+  await screenshot(page, testInfo, 'setup');
+  const mine = page.getByRole('button', { name: /, Blue, \d+ arm/ }).first();
+  const before = (await mine.getAttribute('aria-label')) ?? '';
+  await mine.tap();
+  await expect(mine).not.toHaveAttribute('aria-label', before);
+  // The bot places one, and then it is your turn again.
+  await expect(phase(page)).toHaveText('You: 24 armies to place');
+});

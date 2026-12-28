@@ -1,51 +1,13 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
-
-/** Loads the menu. The dice are fixed, so that every run plays the same game. */
-async function openMenu(page: Page, luck = 0.3): Promise<void> {
-  // The app picks each game's seed with Math.random. Everything after that is seeded.
-  await page.addInitScript((value) => {
-    Math.random = () => value;
-  }, luck);
-  await page.goto('/');
-}
-
-/** Saves a picture. Animations skip to their end first, unless they are the point of it. */
-async function screenshot(
-  page: Page,
-  testInfo: TestInfo,
-  name: string,
-  animations: 'allow' | 'disabled' = 'disabled',
-): Promise<void> {
-  const path = `test-results/screenshots/${testInfo.project.name}-${name}.png`;
-  await page.screenshot({ path, animations });
-}
-
-const phase = (page: Page) => page.getByTestId('phase');
-const territories = (page: Page, owner: string) =>
-  page.getByRole('button', { name: new RegExp(`, ${owner}, \\d+ arm`) });
-
-/** Skips bot turns until it is the player's turn, or the game is over. */
-async function waitForMe(page: Page): Promise<'my turn' | 'over'> {
-  const skip = page.getByRole('button', { name: 'Skip' });
-  const over = page.getByRole('heading', { name: /won/ });
-  const mine = page.getByRole('button', { name: 'End phase' });
-  for (;;) {
-    await expect(skip.or(over).or(mine).first()).toBeVisible();
-    if (await over.isVisible()) return 'over';
-    if (await mine.isVisible()) return 'my turn';
-    // The bot may finish by itself just before the click, which is fine.
-    await skip.click({ timeout: 1000 }).catch(() => {});
-  }
-}
-
-/** Everything must fit on the screen without scrolling. */
-async function expectNoScrolling(page: Page): Promise<void> {
-  const overflow = await page.evaluate(() => {
-    const root = document.documentElement;
-    return [root.scrollWidth - root.clientWidth, root.scrollHeight - root.clientHeight];
-  });
-  expect(overflow).toEqual([0, 0]);
-}
+import { expect, test, type Page } from '@playwright/test';
+import {
+  expectNoScrolling,
+  openMenu,
+  phase,
+  playTurn,
+  screenshot,
+  territories,
+  waitForMe,
+} from './helpers';
 
 /**
  * Measures the page after every change from now on. Returns a function that gets the
@@ -68,7 +30,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
     await page.emulateMedia({ colorScheme });
     await openMenu(page, 0.17);
-    await page.getByRole('button', { name: 'Start game' }).tap();
+    await page.getByRole('button', { name: 'Quick start' }).tap();
     await shot('bot-turn');
     expect(await waitForMe(page)).toBe('my turn');
 
@@ -130,8 +92,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
 test('six players fit on the screen in dark mode', async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await openMenu(page);
-  await page.getByLabel('Opponents').selectOption('5');
-  await page.getByLabel('Difficulty').selectOption('easy');
+  await page.getByRole('button', { name: 'New game' }).tap();
+  await page.getByRole('button', { name: 'Add player' }).tap();
+  await page.getByRole('button', { name: 'Add player' }).tap();
+  for (let seat = 2; seat <= 6; seat++) {
+    await page.getByLabel(`Type of player ${seat}`).selectOption('easy');
+  }
   await page.getByRole('button', { name: 'Start game' }).tap();
   // The third turn, by which time everyone has cards to show as well.
   for (let turn = 1; turn <= 3; turn++) {
@@ -152,7 +118,7 @@ test('six players fit on the screen in dark mode', async ({ page }, testInfo) =>
 
 test('a bot plays by itself until it is your turn', async ({ page }) => {
   await openMenu(page, 0.17);
-  await page.getByRole('button', { name: 'Start game' }).tap();
+  await page.getByRole('button', { name: 'Quick start' }).tap();
   await expect(phase(page)).toHaveText('Green’s turn');
   await expect(phase(page)).toHaveText(/^Reinforce/, { timeout: 15_000 });
 });
@@ -161,7 +127,7 @@ test('a tap that just misses a territory still counts', async ({ page }) => {
   // On a tiny screen, the south coast of Silkhaven is well within 30 pixels of its label.
   await page.setViewportSize({ width: 320, height: 568 });
   await openMenu(page, 0.17);
-  await page.getByRole('button', { name: 'Start game' }).tap();
+  await page.getByRole('button', { name: 'Quick start' }).tap();
   await waitForMe(page);
   const territory = page.getByRole('button', { name: /^Silkhaven/ });
   const before = (await territory.getAttribute('aria-label')) ?? '';
@@ -201,7 +167,7 @@ test('pinching zooms the map, dragging moves it, and taps still work', async ({
   page,
 }, testInfo) => {
   await openMenu(page, 0.17);
-  await page.getByRole('button', { name: 'Start game' }).tap();
+  await page.getByRole('button', { name: 'Quick start' }).tap();
   await waitForMe(page);
   const map = page.locator('svg.map');
   const territory = page.getByRole('button', { name: /^Stillmark/ });
@@ -246,7 +212,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
   }, testInfo) => {
     await page.emulateMedia({ reducedMotion });
     await openMenu(page, 0.17);
-    await page.getByRole('button', { name: 'Start game' }).tap();
+    await page.getByRole('button', { name: 'Quick start' }).tap();
     await waitForMe(page);
     const animation = (selector: string) =>
       page
@@ -290,7 +256,7 @@ for (const { name, height, rem } of [
     await page.setViewportSize({ width: 375, height });
     await openMenu(page, 0.17);
     await page.addStyleTag({ content: `html { font-size: ${rem}px !important }` });
-    await page.getByRole('button', { name: 'Start game' }).tap();
+    await page.getByRole('button', { name: 'Quick start' }).tap();
     await waitForMe(page);
     await page.getByRole('button', { name: /^Winterdeep/ }).tap();
     await page.getByRole('button', { name: /^All/ }).tap();
@@ -308,7 +274,7 @@ for (const { name, height, rem } of [
 
 test('tapping the sea clears the choice', async ({ page }) => {
   await openMenu(page);
-  await page.getByRole('button', { name: 'Start game' }).tap();
+  await page.getByRole('button', { name: 'Quick start' }).tap();
   await waitForMe(page);
   await territories(page, 'Blue').first().tap();
   await page.getByRole('button', { name: /^All/ }).tap();
@@ -322,50 +288,14 @@ test('a whole game against 3 Normal bots reaches the end', async ({ page }, test
   const shot = (name: string) => screenshot(page, testInfo, name);
   test.setTimeout(90_000);
   await openMenu(page, 0.7);
-  await page.getByRole('button', { name: 'Start game' }).tap();
+  await page.getByRole('button', { name: 'Quick start' }).tap();
   const tooTall = await watchHeight(page);
 
-  // A simple player: put everything on one territory, and blitz while the odds are good.
   while ((await waitForMe(page)) === 'my turn') {
-    const text = (await phase(page).textContent()) ?? '';
-    const end = page.getByRole('button', { name: 'End phase' });
-    const own = territories(page, 'Blue');
-
-    if (/Reinforce|Trade/.test(text)) {
-      const cards = page.getByRole('button', { name: /^Cards/ });
-      if (await cards.isEnabled()) {
-        // The button stands out whenever there is a set to trade, and only then.
-        const inviting = await cards.evaluate((it) => it.matches('.pulse, .primary'));
-        await cards.tap();
-        await shot('cards');
-        await expectNoScrolling(page);
-        const trade = page.getByRole('button', { name: /^Trade/ });
-        expect(await trade.isEnabled()).toBe(inviting);
-        await (
-          (await trade.isEnabled()) ? trade : page.getByRole('button', { name: 'Back' })
-        ).tap();
-      }
-      if (await end.isDisabled()) {
-        await own.first().tap();
-        const all = page.getByRole('button', { name: /^All/ });
-        if (await all.isEnabled()) await all.tap();
-      }
-    }
-    if (/Attack/.test(text)) {
-      await own.first().tap();
-      const target = page.locator('[data-target="true"]').first();
-      if ((await target.count()) > 0) {
-        await target.tap();
-        const chance = parseInt((await page.getByText(/% chance/).textContent()) ?? '0');
-        if (chance >= 60) {
-          await page.getByRole('button', { name: 'Blitz' }).tap();
-          const moveIn = page.getByRole('button', { name: /^Move in/ });
-          if (await moveIn.isVisible()) await moveIn.tap();
-          continue;
-        }
-      }
-    }
-    await end.tap();
+    await playTurn(page, 'Blue', async () => {
+      await shot('cards');
+      await expectNoScrolling(page);
+    });
   }
 
   await expect(page.getByRole('heading', { name: /won/ })).toBeVisible();

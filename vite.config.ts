@@ -1,6 +1,40 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    // Writes the web app manifest and the service worker: what makes the site install to
+    // the Home Screen and open without a connection.
+    VitePWA({
+      // Wait for a tap on "Update available", rather than reloading by itself.
+      registerType: 'prompt',
+      manifest: {
+        id: '/',
+        name: 'Meridian',
+        short_name: 'Meridian',
+        description: 'A calm, fast strategy game of territory and conquest.',
+        lang: 'en',
+        start_url: '/',
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#F4F2ED',
+        theme_color: '#F4F2ED',
+        icons: [
+          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          // Android may crop this one into a circle, which its margin allows for.
+          {
+            src: '/icons/icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
+      },
+      // Keep every file of the app on the phone.
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png}'] },
+    }),
+  ],
 });

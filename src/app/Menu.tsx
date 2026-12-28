@@ -1,19 +1,19 @@
 import { useState } from 'react';
-import { useGameStore, type NewGame } from './store';
+import { Confirm } from './controls';
+import { QUICK_START, toSeats } from './seats';
+import { timeAgo } from './save';
+import { randomSeed, useGameStore } from './store';
+import { useUpdate } from './update';
 
-/** The first screen: pick the opponents and start. */
+/** The first screen: carry on, start a game, or change the settings. */
 export function Menu() {
-  const startGame = useGameStore((store) => store.startGame);
-  // useState remembers a value between redraws. It gives back the value and a function
-  // that changes it, and changing it makes React draw the component again.
-  const [opponents, setOpponents] = useState(3);
-  const [difficulty, setDifficulty] = useState<NewGame['difficulty']>('normal');
+  const { game, savedAt, saveProblem, show, resume, startGame } = useGameStore();
+  const applyUpdate = useUpdate((store) => store.apply);
+  const [asking, setAsking] = useState(false);
+  // The time when the menu opened. A function here runs once, and not at every redraw.
+  const [now] = useState(() => Date.now());
 
-  const start = () => {
-    // The only place that uses real randomness. Everything in the game follows from it.
-    const seed = Math.floor(Math.random() * 2 ** 32);
-    startGame({ opponents, difficulty, seed });
-  };
+  const quickStart = () => startGame({ seats: toSeats(QUICK_START), seed: randomSeed() });
 
   return (
     <main className="menu">
@@ -22,32 +22,45 @@ export function Menu() {
       <h1>Meridian</h1>
       <p>A strategy game of territory and conquest.</p>
 
-      <label>
-        Opponents
-        <select
-          value={opponents}
-          onChange={(event) => setOpponents(Number(event.target.value))}
-        >
-          {[1, 2, 3, 4, 5].map((count) => (
-            <option key={count}>{count}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Difficulty
-        <select
-          value={difficulty}
-          onChange={(event) =>
-            setDifficulty(event.target.value === 'easy' ? 'easy' : 'normal')
-          }
-        >
-          <option value="easy">Easy</option>
-          <option value="normal">Normal</option>
-        </select>
-      </label>
-      <button className="primary" onClick={start}>
-        Start game
+      {game && (
+        <button className="primary resume" onClick={resume}>
+          Resume
+          <small>
+            Round {game.round}, {timeAgo(savedAt, now)}
+          </small>
+          <small>
+            {game.players
+              .filter((player) => player.kind !== 'neutral')
+              .map((player) => player.name)
+              .join(', ')}
+          </small>
+        </button>
+      )}
+      {saveProblem && (
+        <p role="alert">
+          Your saved game is from another version of Meridian, so it can’t be opened.
+        </p>
+      )}
+      <button
+        className={game ? '' : 'primary'}
+        onClick={() => (game ? setAsking(true) : quickStart())}
+      >
+        Quick start
       </button>
+      <button onClick={() => show('newGame')}>New game</button>
+      <button onClick={() => show('settings')}>Settings</button>
+      {/* Only offered here, so that an update never interrupts a game. */}
+      {applyUpdate && (
+        <button className="update" onClick={applyUpdate}>
+          Update available. Tap to reload.
+        </button>
+      )}
+
+      {asking && (
+        <Confirm action="Start" onConfirm={quickStart} onCancel={() => setAsking(false)}>
+          Start a new game? It replaces the one you’re playing.
+        </Confirm>
+      )}
     </main>
   );
 }
