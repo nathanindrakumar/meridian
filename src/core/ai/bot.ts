@@ -1,6 +1,7 @@
 /**
- * The computer players. All levels share one set of ideas and differ only in the
- * numbers in PROFILES. Hard joins in Milestone 7.
+ * The computer players. Easy and Normal follow the rules of thumb in this file, and
+ * differ only in the numbers in PROFILES. Hard trades its cards the same way as Normal,
+ * but plans everything else by looking ahead. See lookahead.ts.
  *
  * A bot looks at the position and returns one Action, exactly as a person would make
  * one tap. It plays a turn by being asked again and again. It remembers nothing between
@@ -19,7 +20,9 @@ import type {
   Phase,
   TerritoryId,
 } from '../types';
+import { attackAhead, fortifyAhead, occupyAhead, placeAhead } from './lookahead';
 import { surveyBoard, type AttackOption, type Survey } from './survey';
+import { HARD_WEIGHTS, type AIWeights } from './value';
 
 interface BotProfile {
   /** The lowest win chance that is worth an attack. */
@@ -30,9 +33,11 @@ interface BotProfile {
   plansContinents: boolean;
 }
 
-const PROFILES: Record<Exclude<Difficulty, 'hard'>, BotProfile> = {
+const PROFILES: Record<Difficulty, BotProfile> = {
   easy: { attackAt: 0.5, randomMovePercent: 20, plansContinents: false },
   normal: { attackAt: 0.65, randomMovePercent: 0, plansContinents: true },
+  // Only used to decide when to trade cards.
+  hard: { attackAt: 0.65, randomMovePercent: 0, plansContinents: true },
 };
 
 /** Win chance that Normal needs to attack anywhere that doesn't further its plans. */
@@ -40,15 +45,19 @@ const ATTACK_ELSEWHERE_AT = 0.8;
 /** Trade as soon as a hand has this many cards, if it holds a set. */
 const TRADE_AT = 4;
 
-/** Decides the current player's next action. */
-export function chooseAction(state: GameState): Action {
+/**
+ * Decides the current player's next action. The simulator passes in other `weights` to
+ * find better ones for Hard. The game never does.
+ */
+export function chooseAction(state: GameState, weights = HARD_WEIGHTS): Action {
   const difficulty = state.players[state.currentPlayer]?.difficulty;
   if (!difficulty) throw new Error(`Player ${state.currentPlayer} is not a bot`);
-  if (difficulty === 'hard') throw new Error('The Hard bot arrives in Milestone 7');
   const profile = PROFILES[difficulty];
 
   const random = botRandom(state);
   if (nextInt(random, 100) < profile.randomMovePercent) return randomMove(state, random);
+
+  if (difficulty === 'hard') return lookAhead(state, profile, weights);
 
   const survey = surveyBoard(state);
   switch (state.phase) {
@@ -62,6 +71,26 @@ export function chooseAction(state: GameState): Action {
       return occupy(state, survey);
     case 'fortify':
       return fortify(state, survey);
+    case 'gameOver':
+      throw new Error('The game is over');
+  }
+}
+
+/** Hard's choice. */
+function lookAhead(state: GameState, profile: BotProfile, weights: AIWeights): Action {
+  switch (state.phase) {
+    case 'setup':
+    case 'reinforce':
+    case 'spoils': {
+      const next = reinforce(state, surveyBoard(state), profile);
+      return next.type === 'place' ? placeAhead(state, weights) : next;
+    }
+    case 'attack':
+      return attackAhead(state, weights);
+    case 'occupy':
+      return occupyAhead(state, weights);
+    case 'fortify':
+      return fortifyAhead(state, weights);
     case 'gameOver':
       throw new Error('The game is over');
   }

@@ -138,3 +138,18 @@ export function battleOdds(
     defendersLeft: Math.min(defenders, odds.defendersLeft * scale),
   };
 }
+
+/**
+ * A quicker way to look up only the win chance, for a bot that thinks many moves ahead.
+ * Takes fractions of an army, and rounds them.
+ */
+export function winChances(
+  rules: RuleSet,
+): (attackers: number, defenders: number) => number {
+  const table = getTable(rules);
+  return (attackers, defenders) => {
+    const scale = Math.max(1, attackers / TABLE_SIZE, defenders / TABLE_SIZE);
+    const row = table[Math.round(attackers / scale)];
+    return row?.[Math.max(1, Math.round(defenders / scale))]?.winChance ?? 0;
+  };
+}

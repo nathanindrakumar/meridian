@@ -159,6 +159,27 @@ test('settings take effect, and are still there after a reload', async ({ page }
   await expect(page.getByText(/% chance/)).toHaveCount(0);
 });
 
+test('a whole game against Hard bots reaches the end', async ({ page }, testInfo) => {
+  test.setTimeout(90_000);
+  await openMenu(page, 0.4);
+  await tap(page, 'New game');
+  for (const player of [2, 3, 4]) {
+    await page.getByLabel(`Type of player ${player}`).selectOption({ label: 'Hard bot' });
+  }
+  await screenshot(page, testInfo, 'new-game-hard');
+  await tap(page, 'Start game');
+  await waitForMe(page);
+  // Reloading continues from the save, and the bots have to stay as they were.
+  await page.reload();
+  await tap(page, /^Resume/);
+  const { game } = await saved(page);
+  const levels = game.players.map((player: { difficulty: string }) => player.difficulty);
+  expect(levels.filter((level: string) => level === 'hard')).toHaveLength(3);
+
+  while ((await waitForMe(page)) === 'my turn') await playTurn(page, 'Blue');
+  await expect(page.getByRole('heading', { name: /won/ })).toBeVisible();
+});
+
 test('two people and two bots play a whole game, passing the phone', async ({ page }) => {
   test.setTimeout(120_000);
   await openMenu(page, 0.6);

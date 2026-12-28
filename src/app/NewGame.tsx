@@ -147,6 +147,7 @@ function SeatRow({ seat, number, placeholder, onChange, onRemove }: SeatRowProps
         <option value="human">Human</option>
         <option value="easy">Easy bot</option>
         <option value="normal">Normal bot</option>
+        <option value="hard">Hard bot</option>
       </select>
       <button
         aria-label={`Remove player ${number}`}

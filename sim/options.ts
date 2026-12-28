@@ -36,7 +36,7 @@ export function parseOptions(args: string[]): CommandLine {
   };
 }
 
-function readWholeNumber(option: string, text: string, min: number): number {
+export function readWholeNumber(option: string, text: string, min: number): number {
   const value = Number(text);
   if (!Number.isInteger(value) || value < min) {
     throw new Error(`${option} should be a whole number from ${min}, not ${text}`);
@@ -45,9 +45,8 @@ function readWholeNumber(option: string, text: string, min: number): number {
 }
 
 function readDifficulty(text: string): Difficulty {
-  if (text === 'hard') throw new Error('The Hard bot arrives in Milestone 7');
-  if (text !== 'easy' && text !== 'normal') {
-    throw new Error(`--players takes easy and normal, not ${text}`);
+  if (text !== 'easy' && text !== 'normal' && text !== 'hard') {
+    throw new Error(`--players takes easy, normal and hard, not ${text}`);
   }
   return text;
 }
