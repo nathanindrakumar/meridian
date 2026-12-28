@@ -4,6 +4,7 @@ import {
   chooseAction,
   createGame,
   getMap,
+  type AIWeights,
   type Difficulty,
   type GameState,
   type PlayerColor,
@@ -17,6 +18,8 @@ export interface SimOptions {
   players: Difficulty[];
   map: string;
   seed: number;
+  /** Weights for Hard bots to try out, by seat. Seats without any use the real ones. */
+  weights?: (AIWeights | undefined)[];
 }
 
 export interface SeatResult {
@@ -57,11 +60,12 @@ const MAX_ROUNDS = 1000;
 const COLORS: PlayerColor[] = ['blue', 'vermillion', 'green', 'orange', 'purple', 'sky'];
 
 /** Plays every game. The same options always give the same results. */
-export function simulate({ games, players, map, seed }: SimOptions): GameResult[] {
+export function simulate(options: SimOptions): GameResult[] {
+  const { games, players, map, seed, weights = [] } = options;
   const seeds = { rng: seed };
   const results: GameResult[] = [];
   for (let game = 1; game <= games; game++) {
-    results.push(playGame(game, nextUint32(seeds), map, players));
+    results.push(playGame(game, nextUint32(seeds), map, players, weights));
   }
   return results;
 }
@@ -71,6 +75,7 @@ function playGame(
   seed: number,
   map: string,
   players: Difficulty[],
+  weights: (AIWeights | undefined)[],
 ): GameResult {
   const seats = players.map((difficulty, index): Seat => ({
     name: `Seat ${index + 1}`,
@@ -80,6 +85,11 @@ function playGame(
   }));
 
   let state = createGame({ mapId: map, seats, seed });
+  // The game shuffles the turn order, so find each seat again by its colour.
+  const turnOf = (seat: Seat) => state.players.findIndex((p) => p.color === seat.color);
+  const weightsOf = state.players.map((_, player) =>
+    weights.find((_, index) => turnOf(seats[index] as Seat) === player),
+  );
   let actions = 0;
   let turns = 0;
   const { continents, territories } = getMap(map);
@@ -91,7 +101,7 @@ function playGame(
 
   while (state.phase !== 'gameOver' && state.round <= MAX_ROUNDS) {
     const player = state.currentPlayer;
-    state = applyAction(state, chooseAction(state)).state;
+    state = applyAction(state, chooseAction(state, weightsOf[player])).state;
     actions += 1;
     if (state.currentPlayer === player && state.phase !== 'gameOver') continue;
 
@@ -105,8 +115,6 @@ function playGame(
     }
   }
 
-  // The game shuffles the turn order, so find each seat again by its colour.
-  const turnOf = (seat: Seat) => state.players.findIndex((p) => p.color === seat.color);
   const winner = seats.findIndex((seat) => turnOf(seat) === state.winner);
   return {
     game,

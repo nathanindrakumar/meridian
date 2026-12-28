@@ -43,7 +43,7 @@ const mostCommon = (actions: Action[]): [action: Action, share: number] => {
 };
 
 describe('whole games', () => {
-  it.each<Difficulty>(['easy', 'normal'])(
+  it.each<Difficulty>(['easy', 'normal', 'hard'])(
     '%s only makes legal moves in 200 games, and finishes them',
     (difficulty) => {
       for (let seed = 0; seed < 200; seed++) {
@@ -81,7 +81,7 @@ describe('whole games', () => {
   });
 });
 
-it.each<Difficulty>(['easy', 'normal'])(
+it.each<Difficulty>(['easy', 'normal', 'hard'])(
   '%s never looks at hidden cards',
   (difficulty) => {
     // Play on. At each step, shuffle everything a human couldn't see, and ask again.
@@ -114,11 +114,13 @@ it.each<Difficulty>(['easy', 'normal'])(
   },
 );
 
-it('refuses to play for a human, or at a level that does not exist yet', () => {
+it.each<Difficulty>(['easy', 'normal', 'hard'])('%s refuses to play on', (difficulty) => {
+  const over = withBots(position(3, {}, { phase: 'gameOver', rng: 1 }), difficulty);
+  expect(() => chooseAction(over)).toThrow(/over/);
+});
+
+it('refuses to play for a human', () => {
   expect(() => chooseAction(position(3, { i01: [0, 5] }))).toThrow(/not a bot/);
-  expect(() => chooseAction(withBots(position(3, { i01: [0, 5] }), 'hard'))).toThrow(
-    /Milestone 7/,
-  );
 });
 
 describe('Normal: attacking', () => {
@@ -444,17 +446,20 @@ describe('Normal: reinforcing and cards', () => {
   });
 });
 
-it('decides in well under 50 milliseconds', () => {
-  // Measures every decision of 40 games. The slowest 1% are left out, because the
+it.each<[string, Difficulty[], games: number]>([
+  ['Easy and Normal', ['easy', 'normal'], 20],
+  ['Hard', ['hard'], 5],
+])('%s decide in well under 50 milliseconds', (_name, levels, games) => {
+  // Measures every decision of a few games on the real map. The slowest 1% are left out, because the
   // computer can pause a test at any moment for reasons of its own.
   const times: number[] = [];
-  for (let seed = 0; seed < 40; seed++) {
+  for (let seed = 0; seed < games; seed++) {
     let state = createGame({
-      mapId: 'islet',
+      mapId: 'meridian-world',
       seats: seats(6).map((seat, index) => ({
         ...seat,
         kind: 'ai',
-        difficulty: index % 2 === 0 ? 'easy' : 'normal',
+        difficulty: levels[index % levels.length]!,
       })),
       seed,
     });

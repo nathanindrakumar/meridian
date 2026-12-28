@@ -15,6 +15,7 @@ In development: see [docs/PLAN.md](docs/PLAN.md) for the full plan.
 | `npm run format`        | Fixes formatting.                                          |
 | `npm run golden:update` | Records the golden replays again after a rule change.      |
 | `npm run sim`           | Plays bots against each other. See below.                  |
+| `npm run tune`          | Looks for better settings for the Hard bot. See below.     |
 
 ## Playing offline
 
@@ -29,7 +30,7 @@ Offline play works in a build (`npm run build`, then `npm run preview`) but not 
 ## Simulator
 
 ```bash
-npm run sim -- --games 1000 --players normal,easy,easy --seed 42 --out results.csv
+npm run sim -- --games 1000 --players hard,normal,easy --seed 42 --out results.csv
 ```
 
 Prints how often each difficulty and each place in the turn order wins. With `--out` it
@@ -39,6 +40,20 @@ the same options always give the same results.
 It also shows how well balanced the continents are: how often each one is held, and how
 often its first owner goes on to win. Add `--map islet` for quick games on the small test
 map.
+
+### Tuning the Hard bot
+
+Hard gives every position it can imagine a score, and picks the move that leads to the best
+one. The score adds up things like income, weak borders and cards. How much each of them
+counts is set by `HARD_WEIGHTS` in [value.ts](src/core/ai/value.ts).
+
+```bash
+npm run tune -- --games 100 --weight income,cards
+```
+
+Changes one weight at a time and plays the changed bot against the current one, with two
+and with four players. Above 50% means that the change made it stronger. Each weight takes
+several minutes. Leave out `--weight` to try them all.
 
 ## The map
 

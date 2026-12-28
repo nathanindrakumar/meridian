@@ -145,7 +145,7 @@ The game uses the classic rules below, with every number held in a `RuleSet` obj
 
 - 2–6 seats, each Human or AI (Easy, Normal or Hard), in random turn order.
 - Starting armies per player: 35 (3 players), 30 (4), 25 (5), 20 (6). These assume 42 territories; scale them in proportion if the map has a different count.
-- Two-player games add a passive Neutral player. Each side, Neutral included, gets 40 armies. Neutral never attacks, reinforces or fortifies.
+- Two-player games add a passive Neutral player. Each side, Neutral included, gets 40 armies. The player who goes second gets 3 more, scaled like the rest, to make up for the advantage of going first. Neutral never attacks, reinforces or fortifies.
 - Territories are dealt randomly and evenly, with one army each. The remaining armies are auto-placed by default, weighted toward borders. A "Manual setup" option lets players place them in turns.
 
 **Reinforce**

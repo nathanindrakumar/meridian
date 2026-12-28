@@ -5,6 +5,7 @@
  * Code outside this folder should import from here, not from the files inside.
  */
 export { chooseAction, suggestSet } from './ai/bot';
+export { HARD_WEIGHTS, type AIWeights } from './ai/value';
 export { battleOdds, type BattleOdds } from './ai/odds';
 export { reinforcementsFor } from './board';
 export { isValidSet, tradeValue } from './cards';

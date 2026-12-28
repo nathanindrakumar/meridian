@@ -50,6 +50,11 @@ describe('changing the seats', () => {
   });
 });
 
+it('passes the chosen difficulty on', () => {
+  const seats = toSeats(changeSeat(QUICK_START, 1, { player: 'hard' }));
+  expect(seats[1]).toMatchObject({ kind: 'ai', difficulty: 'hard' });
+});
+
 describe('names', () => {
   it('uses the ones typed in, without stray spaces', () => {
     const [ana, ben] = toSeats(people(' Ana ', 'Ben'));

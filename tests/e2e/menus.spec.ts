@@ -159,6 +159,27 @@ test('settings take effect, and are still there after a reload', async ({ page }
   await expect(page.getByText(/% chance/)).toHaveCount(0);
 });
 
+test('a whole game against Hard bots reaches the end', async ({ page }, testInfo) => {
+  test.setTimeout(90_000);
+  await openMenu(page, 0.4);
+  await tap(page, 'New game');
+  for (const player of [2, 3, 4]) {
+    await page.getByLabel(`Type of player ${player}`).selectOption({ label: 'Hard bot' });
+  }
+  await screenshot(page, testInfo, 'new-game-hard');
+  await tap(page, 'Start game');
+  await waitForMe(page);
+  // Reloading continues from the save, and the bots have to stay as they were.
+  await page.reload();
+  await tap(page, /^Resume/);
+  const { game } = await saved(page);
+  const levels = game.players.map((player: { difficulty: string }) => player.difficulty);
+  expect(levels.filter((level: string) => level === 'hard')).toHaveLength(3);
+
+  while ((await waitForMe(page)) === 'my turn') await playTurn(page, 'Blue');
+  await expect(page.getByRole('heading', { name: /won/ })).toBeVisible();
+});
+
 test('two people and two bots play a whole game, passing the phone', async ({ page }) => {
   test.setTimeout(120_000);
   await openMenu(page, 0.6);
@@ -208,13 +229,14 @@ test('placing the starting armies yourself', async ({ page }, testInfo) => {
   await expect(page.getByRole('button', { name: 'Remove player 1' })).toBeDisabled();
   await page.getByRole('switch', { name: /Manual setup/ }).tap();
   await tap(page, 'Start game');
-  // 38 armies each (40, scaled down to this map), of which 13 are out already.
-  await expect(phase(page)).toHaveText('You: 25 armies to place');
+  // 38 armies (40, scaled down to this map), of which 13 are out already. In this game
+  // you go second, which brings 3 more.
+  await expect(phase(page)).toHaveText('You: 28 armies to place');
   await screenshot(page, testInfo, 'setup');
   const mine = page.getByRole('button', { name: /, Blue, \d+ arm/ }).first();
   const before = (await mine.getAttribute('aria-label')) ?? '';
   await mine.tap();
   await expect(mine).not.toHaveAttribute('aria-label', before);
   // The bot places one, and then it is your turn again.
-  await expect(phase(page)).toHaveText('You: 24 armies to place');
+  await expect(phase(page)).toHaveText('You: 27 armies to place');
 });
