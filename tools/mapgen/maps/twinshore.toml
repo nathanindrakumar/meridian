@@ -1,0 +1,72 @@
+# The Twinshore map. Change it here, then run: python tools/mapgen/mapgen.py twinshore
+#
+# Two coasts that face each other, for shorter games. meridian-world.toml explains how
+# outlines and ids work.
+
+id = "twinshore"
+name = "Twinshore"
+description = "Two coasts, face to face. Usually a shorter game."
+version = 1
+aspect_ratio = 0.75
+
+# Bends the borders. With 34 they never cross, which is rare, so keep it for new maps.
+# The seeds further down divide the continents. find_seeds.py chose them.
+seed = 34
+
+# Links across water, drawn as dashed lines. These depend on the seeds.
+sea_routes = [
+  # Across the strait, from north to south.
+  ["t03", "t14"], # Limewell to Waxwing
+  ["t06", "t17"], # Bleachfield to Rowanside
+  ["t07", "t19"], # Heatherlaw to Marramby
+  ["t09", "t22"], # Broomhurst to Whelkham
+  ["t11", "t24"], # Linnetway to Dunesend
+]
+
+[[continents]]
+id = "chalkdown"
+name = "Chalkdown"
+bonus = 3
+seed = 14
+label = [0.22, 0.035]
+territories = ["Gullscar", "Milkstone", "Limewell", "Chalkhithe", "Palecombe", "Bleachfield"]
+outline = [
+  [0.05, 0.12], [0.20, 0.07], [0.42, 0.08], [0.52, 0.18], [0.50, 0.34], [0.38, 0.46],
+  [0.34, 0.62], [0.04, 0.62], [0.03, 0.35],
+]
+
+[[continents]]
+id = "gorseland"
+name = "Gorseland"
+bonus = 3
+seed = 14
+label = [0.22, 1.30]
+territories = ["Heatherlaw", "Furzeley", "Broomhurst", "Drystane", "Linnetway", "Yellowbrake"]
+outline = [
+  [0.04, 0.62], [0.34, 0.62], [0.36, 0.80], [0.46, 0.92], [0.47, 1.08], [0.36, 1.22],
+  [0.18, 1.26], [0.06, 1.16], [0.03, 0.95], [0.08, 0.78],
+]
+
+[[continents]]
+id = "rowanmoor"
+name = "Rowanmoor"
+bonus = 3
+seed = 5
+label = [0.80, 0.035]
+territories = ["Berrydown", "Waxwing", "Thrushcombe", "Scarletwood", "Rowanside", "Fernhollow"]
+outline = [
+  [0.66, 0.10], [0.82, 0.07], [0.95, 0.14], [0.97, 0.35], [0.93, 0.55], [0.96, 0.68],
+  [0.47, 0.68], [0.52, 0.50], [0.64, 0.38], [0.64, 0.24],
+]
+
+[[continents]]
+id = "dunmantle"
+name = "Dunmantle"
+bonus = 4
+seed = 40
+label = [0.78, 1.30]
+territories = ["Marramby", "Sandlark", "Spindrift", "Whelkham", "Shorewick", "Dunesend"]
+outline = [
+  [0.47, 0.68], [0.96, 0.68], [0.93, 0.88], [0.96, 1.10], [0.86, 1.24], [0.68, 1.26],
+  [0.56, 1.20], [0.62, 1.06], [0.60, 0.88], [0.50, 0.78],
+]

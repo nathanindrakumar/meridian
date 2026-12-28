@@ -1,5 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
-import { nextStep, openMenu, phase, playTurn, screenshot, waitForMe } from './helpers';
+import {
+  expectNoScrolling,
+  nextStep,
+  openMenu,
+  phase,
+  playTurn,
+  screenshot,
+  waitForMe,
+} from './helpers';
 
 const tap = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: typeof name === 'string' }).tap();
@@ -32,6 +40,9 @@ test('the menu screens cope with very large text', async ({ page }, testInfo) =>
   await tap(page, 'New game');
   await expectNoSidewaysScrolling(page);
   await screenshot(page, testInfo, 'new-game-large');
+  await tap(page, /Change$/);
+  await expectNoSidewaysScrolling(page);
+  await screenshot(page, testInfo, 'maps-large');
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
@@ -70,6 +81,108 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await tap(page, /^Resume/);
     expect(await waitForMe(page)).toBe('handoff');
+  });
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`choosing a map, in ${colorScheme} mode`, async ({ page }, testInfo) => {
+    const shot = (name: string) => screenshot(page, testInfo, `${name}-${colorScheme}`);
+    const title = page.getByRole('heading', { level: 1 });
+    await page.emulateMedia({ colorScheme });
+    await openMenu(page, 0.17);
+    await tap(page, 'New game');
+    // What is filled in already has to survive a visit to the maps.
+    await page.getByLabel('Name of player 1').fill('Ana');
+    await tap(page, 'Remove player 4');
+    await tap(page, /^Meridian.*Change$/);
+
+    await expect(title).toHaveText('Choose a map');
+    const maps = page.getByRole('list', { name: 'Maps' }).getByRole('button');
+    await expect(maps).toHaveText([/^Meridian/, /^Innermere/, /^Lantern Isles/, /^Twin/]);
+    await expect(maps.first()).toHaveAttribute('aria-pressed', 'true');
+    await expectNoSidewaysScrolling(page);
+    await shot('maps');
+    // Going back changes nothing.
+    await tap(page, 'Back');
+    await expect(page.getByRole('button', { name: /^Meridian.*Change$/ })).toBeVisible();
+
+    await tap(page, /Change$/);
+    await maps.last().tap();
+    await expect(title).toHaveText('New game');
+    // The last map is further down, but the next screen starts at the top.
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(page.getByLabel('Name of player 1')).toHaveValue('Ana');
+    await expect(page.getByLabel('Name of player 4')).toHaveCount(0);
+    await shot('new-game-map');
+    await tap(page, /^Twinshore.*Change$/);
+    await expect(maps.last()).toHaveAttribute('aria-pressed', 'true');
+    await maps.last().tap();
+
+    await tap(page, 'Start game');
+    expect(await waitForMe(page)).toBe('my turn');
+    expect(await board(page)).toHaveLength(24);
+    expect((await saved(page)).game.mapId).toBe('twinshore');
+    await page.reload();
+    await tap(page, /^Resume/);
+    expect(await waitForMe(page)).toBe('my turn');
+    expect(await board(page)).toHaveLength(24);
+  });
+}
+
+/** No army badge may hide more than a sliver of another territory's name. */
+async function expectReadableNames(page: Page): Promise<void> {
+  const hidden = await page.locator('svg.map .label').evaluateAll((labels) => {
+    const parts = labels.map((label) => ({
+      name: label.querySelector('.name')!,
+      badge: label.querySelector('circle')!.getBoundingClientRect(),
+    }));
+    return parts.flatMap(({ name, badge: own }) => {
+      const { left, top, width, height } = name.getBoundingClientRect();
+      // Looks at 60 points along the middle of the name.
+      const points = Array.from(
+        { length: 60 },
+        (_, i) => left + ((i + 0.5) * width) / 60,
+      );
+      const covered = points.filter((x) =>
+        parts.some(({ badge }) => {
+          const radius = badge.width / 2;
+          const dx = x - (badge.left + radius);
+          const dy = top + height / 2 - (badge.top + radius);
+          return badge !== own && Math.hypot(dx, dy) < radius;
+        }),
+      );
+      const share = covered.length / points.length;
+      return share > 0.08 ? [`${name.textContent}: ${Math.round(share * 100)}%`] : [];
+    });
+  });
+  expect(hidden).toEqual([]);
+}
+
+// Whole games are played elsewhere, and the rules are the same on every map. What differs
+// is the drawing, so this looks at that and plays the first few rounds.
+for (const name of ['Meridian', 'Innermere', 'Lantern Isles', 'Twinshore']) {
+  test(`playing on ${name}`, async ({ page }, testInfo) => {
+    const shot = (mode: string) =>
+      screenshot(page, testInfo, `${name.toLowerCase().replace(' ', '-')}-${mode}`);
+    await openMenu(page, 0.4);
+    await tap(page, 'New game');
+    await tap(page, /Change$/);
+    await page.getByRole('button', { name: new RegExp(`^${name}`) }).tap();
+    await tap(page, 'Start game');
+    expect(await waitForMe(page)).toBe('my turn');
+    await expectReadableNames(page);
+    await page.emulateMedia({ colorScheme: 'light' });
+    await shot('light');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await shot('dark');
+
+    const round = async () => (await saved(page)).game.round;
+    const first = await round();
+    while ((await round()) < first + 3) {
+      await playTurn(page, 'Blue');
+      await expectNoScrolling(page);
+      if ((await waitForMe(page)) === 'over') return;
+    }
   });
 }
 

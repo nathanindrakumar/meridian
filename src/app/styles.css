@@ -348,6 +348,101 @@ select {
   color: var(--text-muted);
 }
 
+/* A picture of the chosen map, and a tap opens the others. */
+.map-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px 8px 8px;
+  text-align: left;
+}
+
+.map-choice .map-preview {
+  flex: none;
+  width: 60px;
+}
+
+.map-choice span:not(:last-child) {
+  flex: 1;
+}
+
+.map-choice small,
+.maps small {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.maps {
+  display: grid;
+  /* As many columns as fit: two on a phone, or one if the text is very large. */
+  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.maps button {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 8px 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--raised);
+  text-align: left;
+}
+
+.maps button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+
+.maps .map-preview {
+  width: 100%;
+  margin-bottom: 6px;
+}
+
+.map-preview {
+  display: block;
+  border-radius: 8px;
+  background: var(--background);
+}
+
+.map-preview path {
+  stroke: var(--background);
+  stroke-width: 0.7;
+  stroke-linejoin: round;
+}
+
+.map-preview line {
+  stroke: var(--text-muted);
+  stroke-width: 0.6;
+  stroke-dasharray: 2 2;
+}
+
+/* One muted colour per continent. The strong colours are for players. */
+.map-preview g:nth-of-type(6n + 1) {
+  fill: light-dark(#b8cfe0, #4a6274);
+}
+.map-preview g:nth-of-type(6n + 2) {
+  fill: light-dark(#cfe0b8, #5b6c48);
+}
+.map-preview g:nth-of-type(6n + 3) {
+  fill: light-dark(#f0dcae, #7a693f);
+}
+.map-preview g:nth-of-type(6n + 4) {
+  fill: light-dark(#e3c1cf, #75525f);
+}
+.map-preview g:nth-of-type(6n + 5) {
+  fill: light-dark(#d3c5e6, #5f5474);
+}
+.map-preview g:nth-of-type(6n + 6) {
+  fill: light-dark(#eec4a8, #7d5a45);
+}
+
 /* How to play is for reading, so its text is larger and darker than a hint. */
 .guide :is(p, li) {
   font-size: 1rem;

@@ -1,10 +1,11 @@
-"""Turns a hand-drawn SVG into the map file.
+"""Turns a hand-drawn SVG into a map file.
 
-    python tools/mapgen/svg2map.py drawing.svg
+    python tools/mapgen/svg2map.py meridian-world drawing.svg
 
 Each territory is one path whose id is t01, t02 and so on. Everything else in the drawing
-is ignored. Names, bonuses and sea routes still come from meridian-world.toml. An easy way
-to start is to edit docs/meridian-world.svg in Figma or Inkscape.
+is ignored. Names, bonuses and sea routes still come from the map's settings file in
+tools/mapgen/maps. An easy way to start is to edit the map's picture in docs/maps, in
+Figma or Inkscape.
 """
 
 import argparse
@@ -73,9 +74,10 @@ def convert(file, settings):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("map", help="the id of the map, such as meridian-world")
     parser.add_argument("drawing", help="the SVG file to read")
     args = parser.parse_args()
-    mapfile.save(convert(args.drawing, mapfile.load_settings()))
+    mapfile.save(convert(args.drawing, mapfile.load_settings(args.map)))
 
 
 if __name__ == "__main__":

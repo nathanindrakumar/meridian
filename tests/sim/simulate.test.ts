@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseOptions } from '../../sim/options';
-import { HARD_WEIGHTS } from '../../src/core';
+import { HARD_WEIGHTS, MAPS } from '../../src/core';
 import { simulate, summarize, toCsv, type SimOptions } from '../../sim/simulate';
 import { compare, parseTuneOptions } from '../../sim/tune';
 
@@ -152,6 +152,20 @@ describe('Hard, on the real map', () => {
   it('never ends in a standoff, even with six careful players', () => {
     const players = Array.from({ length: 6 }, () => 'hard' as const);
     const results = simulate({ games: 3, players, map: 'meridian-world', seed: 1 });
+    for (const game of results) expect(game.rounds).toBeLessThan(100);
+  });
+});
+
+// The bots were tuned on the standard map, so check that they cope with the others too.
+describe.each(MAPS.slice(1).map((map) => map.id))('Hard, on %s', (map) => {
+  it('beats Normal in at least 60% of 50 one-on-one games', () => {
+    const results = simulate({ games: 50, players: ['hard', 'normal'], map, seed: 1 });
+    expect(results.filter((game) => game.winner === 0).length).toBeGreaterThanOrEqual(30);
+  });
+
+  it('never ends in a standoff, even with six careful players', () => {
+    const players = Array.from({ length: 6 }, () => 'hard' as const);
+    const results = simulate({ games: 2, players, map, seed: 1 });
     for (const game of results) expect(game.rounds).toBeLessThan(100);
   });
 });

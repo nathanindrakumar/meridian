@@ -75,7 +75,9 @@ export async function playTurn(
       const trade = page.getByRole('button', { name: /^Trade/ });
       expect(await trade.isEnabled()).toBe(inviting);
       await (
-        (await trade.isEnabled()) ? trade : page.getByRole('button', { name: 'Back' })
+        (await trade.isEnabled())
+          ? trade
+          : page.getByRole('button', { name: 'Back', exact: true })
       ).tap();
     }
     if (await end.isDisabled()) {

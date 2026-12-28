@@ -12,7 +12,7 @@ export { isValidSet, tradeValue } from './cards';
 export { applyAction, resolveRoll } from './engine';
 export { RuleError, type RuleErrorCode } from './errors';
 export { legalActions } from './legal';
-export { getMap, parseMap } from './map';
+export { getMap, MAPS, parseMap, STANDARD_MAP } from './map';
 export { DEFAULT_RULES } from './rules';
 export { createGame, SCHEMA_VERSION, type NewGameOptions } from './setup';
 export type * from './types';

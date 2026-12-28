@@ -8,7 +8,7 @@ stretches y back to 0-1, as docs/PLAN.md asks.
 import json
 import tomllib
 from html import escape
-from itertools import combinations
+from itertools import combinations, cycle
 from pathlib import Path
 
 from shapely import maximum_inscribed_circle
@@ -16,10 +16,11 @@ from shapely.geometry import LineString, Point, Polygon
 
 HERE = Path(__file__).parent
 ROOT = HERE.parents[1]
-SETTINGS_FILE = HERE / "meridian-world.toml"
+MAPS = HERE / "maps"  # One settings file per map, named after its id.
 
 # In map units, where 1 is the width of the map. On a small iPhone that is about 300 px.
 SHORTEST_BORDER = 0.03  # Any shorter, and you can't tell whether two territories touch.
+SMALLEST_GAP = 0.015  # Any closer, and territories seem to touch when they don't.
 SMALLEST_RADIUS = 0.04  # Room for the army badge.
 TINY = 1e-6
 
@@ -30,13 +31,31 @@ class MapError(Exception):
     """Something about the map that needs fixing."""
 
 
-def load_settings(path=SETTINGS_FILE):
-    return tomllib.loads(Path(path).read_text())
+def map_ids():
+    return sorted(file.stem for file in MAPS.glob("*.toml"))
+
+
+def load_settings(map_id):
+    if map_id not in map_ids():
+        raise MapError(f"No map is called {map_id}. There are: {', '.join(map_ids())}")
+    return tomllib.loads((MAPS / f"{map_id}.toml").read_text())
+
+
+def islands_of(continent):
+    """The separate pieces of a continent, each with an outline and territories.
+
+    Most continents are a single piece, and then the settings leave out `islands`.
+    """
+    return continent.get("islands", [continent])
+
+
+def names_in(continent):
+    return [name for island in islands_of(continent) for name in island["territories"]]
 
 
 def territory_ids(settings):
     """All ids in order: t01, t02 and so on, continent by continent."""
-    count = sum(len(c["territories"]) for c in settings["continents"])
+    count = sum(len(names_in(c)) for c in settings["continents"])
     return [f"t{number:02}" for number in range(1, count + 1)]
 
 
@@ -53,7 +72,7 @@ def build(settings, shapes):
     territories = []
     ids = iter(zip(territory_ids(settings), shapes, strict=True))
     for continent in settings["continents"]:
-        for name in continent["territories"]:
+        for name in names_in(continent):
             territory_id, shape = next(ids)
             # The centre of the largest circle that fits inside. It is the roomiest place
             # for the army badge, and unlike the centroid it is always on land.
@@ -72,6 +91,7 @@ def build(settings, shapes):
     world = {
         "id": settings["id"],
         "name": settings["name"],
+        "description": settings["description"],
         "version": settings["version"],
         "aspectRatio": aspect,
         "continents": [
@@ -166,6 +186,10 @@ def check(world):
         if length < SHORTEST_BORDER:
             raise MapError(f"The border from {a} to {b} is too short to see")
 
+    for (a, shape_a), (b, shape_b) in combinations(shapes.items(), 2):
+        if b not in neighbors[a] and shape_a.distance(shape_b) < SMALLEST_GAP:
+            raise MapError(f"{a} and {b} seem to touch, but they aren't neighbours")
+
     for a, b in world["seaRoutes"]:
         line = LineString([labels[a], labels[b]])
         for other, shape in shapes.items():
@@ -217,7 +241,8 @@ def to_svg(world):
         out.append(f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}"/>')
     out.append("</g>")
 
-    for continent, color in zip(world["continents"], PREVIEW_COLORS, strict=False):
+    # cycle() starts again at the first colour if there are more continents than colours.
+    for continent, color in zip(world["continents"], cycle(PREVIEW_COLORS), strict=False):
         out.append(f'<g id="{continent["id"]}" fill="{color}" stroke="#ffffff" stroke-width="4">')
         for t in world["territories"]:
             if t["continent"] == continent["id"]:
@@ -235,12 +260,14 @@ def to_svg(world):
     return "\n".join(out) + "\n"
 
 
-def save(world):
-    """Checks the map, then writes the file the game loads and the preview."""
+def save(world, root=ROOT):
+    """Writes the preview, checks the map, and then writes the file the game loads."""
+
+    def write(name, content):
+        (root / name).write_text(content)
+        print(f"Saved {name}")
+
+    # The preview comes first, because it helps to fix whatever the check finds.
+    write(f"docs/maps/{world['id']}.svg", to_svg(world))
     check(world)
-    for path, content in (
-        (ROOT / f"src/maps/{world['id']}.json", to_json(world)),
-        (ROOT / f"docs/{world['id']}.svg", to_svg(world)),
-    ):
-        path.write_text(content)
-        print(f"Saved {path.relative_to(ROOT)}")
+    write(f"src/maps/{world['id']}.json", to_json(world))

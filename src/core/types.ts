@@ -43,6 +43,8 @@ export interface Territory {
 export interface MapDefinition {
   id: string;
   name: string;
+  /** One short line that says what sets this map apart. */
+  description: string;
   version: number;
   /** Width divided by height. */
   aspectRatio: number;
