@@ -229,13 +229,14 @@ test('placing the starting armies yourself', async ({ page }, testInfo) => {
   await expect(page.getByRole('button', { name: 'Remove player 1' })).toBeDisabled();
   await page.getByRole('switch', { name: /Manual setup/ }).tap();
   await tap(page, 'Start game');
-  // 38 armies each (40, scaled down to this map), of which 13 are out already.
-  await expect(phase(page)).toHaveText('You: 25 armies to place');
+  // 38 armies (40, scaled down to this map), of which 13 are out already. In this game
+  // you go second, which brings 3 more.
+  await expect(phase(page)).toHaveText('You: 28 armies to place');
   await screenshot(page, testInfo, 'setup');
   const mine = page.getByRole('button', { name: /, Blue, \d+ arm/ }).first();
   const before = (await mine.getAttribute('aria-label')) ?? '';
   await mine.tap();
   await expect(mine).not.toHaveAttribute('aria-label', before);
   // The bot places one, and then it is your turn again.
-  await expect(phase(page)).toHaveText('You: 24 armies to place');
+  await expect(phase(page)).toHaveText('You: 27 armies to place');
 });

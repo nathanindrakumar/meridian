@@ -39,14 +39,23 @@ describe('createGame', () => {
     expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
   });
 
-  it('adds a Neutral side with equal armies to a two-player game', () => {
+  it('adds a Neutral side to a two-player game', () => {
     const state = newGame(2);
     expect(state.players.map((player) => player.kind)).toEqual([
       'human',
       'human',
       'neutral',
     ]);
-    expect([0, 1, 2].map((player) => armiesOf(state, player))).toEqual([11, 11, 11]);
+    // The second player gets 3 extra armies on 42 territories, which is 1 on Islet.
+    expect([0, 1, 2].map((player) => armiesOf(state, player))).toEqual([11, 12, 11]);
+  });
+
+  it('gives the second of two players 3 extra armies on the real map', () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const state = createGame({ mapId: 'meridian-world', seats: seats(2), seed });
+      const armies = [0, 1, 2].map((player) => armiesOf(state, player));
+      expect(armies).toEqual([38, 41, 38]);
+    }
   });
 
   it('puts the seats in a random order that depends on the seed', () => {
@@ -159,6 +168,22 @@ describe('manual setup', () => {
     const state = newGame(2, 1, { manualSetup: true });
     expect(armiesOf(state, 2)).toBe(11);
     expect(armiesOf(state, 0)).toBe(4);
-    expect(state.players.map((player) => player.setupArmies)).toEqual([7, 7, 0]);
+    expect(state.players.map((player) => player.setupArmies)).toEqual([7, 8, 0]);
+  });
+
+  it('lets the second of two players place their extra army last', () => {
+    let state = newGame(2, 1, { manualSetup: true });
+    const order: number[] = [];
+    while (state.phase === 'setup') {
+      const player = state.currentPlayer;
+      order.push(player);
+      const territory = Object.keys(state.territories).find(
+        (id) => state.territories[id]!.owner === player,
+      )!;
+      state = applyAction(state, { type: 'place', player, territory, count: 1 }).state;
+    }
+    expect(order).toEqual([0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1]);
+    expect(state).toMatchObject({ phase: 'reinforce', currentPlayer: 0, round: 1 });
+    expect([0, 1].map((player) => armiesOf(state, player))).toEqual([11, 12]);
   });
 });

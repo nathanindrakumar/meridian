@@ -20,6 +20,13 @@ import type {
  */
 export const SCHEMA_VERSION = 1;
 
+/**
+ * Extra starting armies for the second player in a two-player game, on a map of
+ * `startingArmiesMapSize`. Going first is a big advantage with two players: without
+ * these, the first of two equal bots wins more than 60% of games.
+ */
+const SECOND_PLAYER_BONUS = 3;
+
 export interface NewGameOptions {
   mapId: string;
   seats: Seat[];
@@ -110,11 +117,13 @@ function dealTerritories(state: GameState, map: MapDefinition): void {
 function handOutArmies(state: GameState, map: MapDefinition, seatCount: number): void {
   const { startingArmies, startingArmiesMapSize, manualSetup } = state.rules;
   const fullAmount = startingArmies[seatCount - 2] ?? 0;
-  const total = Math.round((fullAmount * map.territories.length) / startingArmiesMapSize);
+  const scale = (amount: number) =>
+    Math.round((amount * map.territories.length) / startingArmiesMapSize);
 
   for (const [index, player] of state.players.entries()) {
     const placed = ownedTerritories(state, map, index).length;
-    const remaining = Math.max(0, total - placed);
+    const bonus = seatCount === 2 && index === 1 ? scale(SECOND_PLAYER_BONUS) : 0;
+    const remaining = Math.max(0, scale(fullAmount) + bonus - placed);
     // Neutral has nobody to place its armies, so that always happens automatically.
     if (manualSetup && player.kind !== 'neutral') player.setupArmies = remaining;
     else autoPlace(state, map, index, remaining);
