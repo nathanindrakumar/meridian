@@ -9,6 +9,7 @@ import {
 import { play, position } from '../helpers/game';
 
 const end = (player: number): Action => ({ type: 'endPhase', player });
+const goBack = (player: number): Action => ({ type: 'returnToAttack', player });
 
 /** The board where player 0 owns exactly `ids`, with 1 army on each. */
 const owning = (ids: string[], changes: Partial<GameState> = {}) =>
@@ -138,6 +139,7 @@ describe('fortify', () => {
         maxCount: 4,
       })),
       end(0),
+      goBack(0),
     ]);
   });
 
@@ -158,6 +160,40 @@ describe('fortify', () => {
       currentPlayer: 1,
     });
   });
+});
+
+describe('going back from fortify to attack', () => {
+  const attacking = () =>
+    position(
+      3,
+      { i01: [0, 5], i03: [0, 1] },
+      { phase: 'attack', conqueredThisTurn: true },
+    );
+
+  it('leads to exactly the position before, as often as you like', () => {
+    const { state, events } = play(attacking(), end(0), goBack(0));
+    expect(state).toStrictEqual(attacking());
+    expect(events.at(-1)).toEqual({ type: 'phaseChanged', player: 0, phase: 'attack' });
+    expect(play(state, end(0), goBack(0)).state).toStrictEqual(attacking());
+  });
+
+  it('is too late once armies have moved, because that ends the turn', () => {
+    const move: Action = { type: 'fortify', player: 0, from: 'i01', to: 'i03', count: 1 };
+    const { state } = play(attacking(), end(0), move);
+    expect(() => applyAction(state, goBack(0))).toThrow(
+      expect.objectContaining({ code: 'out-of-turn' }),
+    );
+  });
+
+  it.each(['setup', 'reinforce', 'attack', 'occupy', 'spoils'] as const)(
+    'is not allowed in the %s phase',
+    (phase) => {
+      const state = position(3, { i01: [0, 5] }, { phase });
+      expect(() => applyAction(state, goBack(0))).toThrow(
+        expect.objectContaining({ code: 'wrong-phase' }),
+      );
+    },
+  );
 });
 
 describe('turn order', () => {

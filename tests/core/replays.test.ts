@@ -26,7 +26,13 @@ interface Replay {
 }
 
 /** The games to record. Between them they cover every kind of action and event. */
-const RECORDINGS: { file: string; description: string; options: NewGameOptions }[] = [
+const RECORDINGS: {
+  file: string;
+  description: string;
+  options: NewGameOptions;
+  /** Whether the players sometimes go back from fortify to attack. */
+  goesBack?: boolean;
+}[] = [
   {
     file: 'three-players',
     description: 'Three players, standard rules',
@@ -47,17 +53,26 @@ const RECORDINGS: { file: string; description: string; options: NewGameOptions }
       rules: { manualSetup: true, fortify: 'adjacent', winPercent: 70 },
     },
   },
+  {
+    file: 'going-back-to-attack',
+    description: 'Three players who sometimes go back from fortify to attack',
+    options: { mapId: 'islet', seats: seats(3), seed: 1 },
+    goesBack: true,
+  },
 ];
 
 const pathOf = (file: string) => new URL(`../fixtures/${file}.json`, import.meta.url);
 
 /** Plays a game with random moves, and writes it down. */
-function record(description: string, options: NewGameOptions): Replay {
+function record(description: string, options: NewGameOptions, goesBack: boolean): Replay {
   const random = { rng: options.seed };
   const actions: Action[] = [];
   let state = createGame(options);
   while (state.phase !== 'gameOver') {
-    const action = toAction(random, pick(random, legalActions(state)));
+    const moves = legalActions(state).filter(
+      (move) => goesBack || move.type !== 'returnToAttack',
+    );
+    const action = toAction(random, pick(random, moves));
     actions.push(action);
     state = applyAction(state, action).state;
   }
@@ -79,8 +94,8 @@ ${lines}
 }
 
 if (process.env.UPDATE_GOLDEN) {
-  for (const { file, description, options } of RECORDINGS) {
-    writeFileSync(pathOf(file), format(record(description, options)));
+  for (const { file, description, options, goesBack = false } of RECORDINGS) {
+    writeFileSync(pathOf(file), format(record(description, options, goesBack)));
   }
 }
 
@@ -122,6 +137,7 @@ describe('golden replays', () => {
       'fortify',
       'occupy',
       'place',
+      'returnToAttack',
       'trade',
       'undoPlacement',
     ]);

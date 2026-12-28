@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openMenu, phase, playTurn, screenshot, waitForMe } from './helpers';
+import { nextStep, openMenu, phase, playTurn, screenshot, waitForMe } from './helpers';
 
 const tap = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: typeof name === 'string' }).tap();
@@ -79,7 +79,7 @@ test('closing the app in the middle of an attack loses nothing', async ({ page }
   await waitForMe(page);
   await page.getByRole('button', { name: /^Winterdeep/ }).tap();
   await tap(page, /^All/);
-  await tap(page, 'End phase');
+  await nextStep(page).tap();
   await page.getByRole('button', { name: /^Winterdeep/ }).tap();
   await page.getByRole('button', { name: /^Fennimoor/ }).tap();
   await tap(page, 'Blitz');
@@ -145,12 +145,12 @@ test('settings take effect, and are still there after a reload', async ({ page }
   await page.getByRole('button', { name: /^Winterdeep/ }).tap();
   await tap(page, /^All/);
   // Confirm: the first tap only asks.
-  await tap(page, 'End phase');
+  await nextStep(page).tap();
   const question = page.getByRole('dialog');
   await expect(question).toHaveText(/End the reinforce phase/);
   await tap(page, 'Cancel');
   await expect(phase(page)).toHaveText(/^Reinforce/);
-  await tap(page, 'End phase');
+  await nextStep(page).tap();
   await question.getByRole('button', { name: 'End phase' }).tap();
   // Battle odds: hidden.
   await page.getByRole('button', { name: /^Winterdeep/ }).tap();

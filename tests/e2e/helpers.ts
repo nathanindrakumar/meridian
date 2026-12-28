@@ -21,6 +21,9 @@ export async function screenshot(
 }
 
 export const phase = (page: Page) => page.getByTestId('phase');
+/** The button in the phase bar that leads to the next phase, or ends the turn. */
+export const nextStep = (page: Page) =>
+  page.getByRole('list', { name: 'Phases' }).getByRole('button').last();
 export const territories = (page: Page, owner: string) =>
   page.getByRole('button', { name: new RegExp(`, ${owner}, \\d+ arm`) });
 
@@ -28,7 +31,7 @@ export const territories = (page: Page, owner: string) =>
 export async function waitForMe(page: Page): Promise<'my turn' | 'handoff' | 'over'> {
   const skip = page.getByRole('button', { name: 'Skip' });
   const over = page.getByRole('heading', { name: /won/ });
-  const mine = page.getByRole('button', { name: 'End phase' });
+  const mine = nextStep(page);
   const handoff = page.getByRole('dialog', { name: 'Pass the phone' });
   for (;;) {
     await expect(skip.or(over).or(mine).or(handoff).first()).toBeVisible();
@@ -59,7 +62,7 @@ export async function playTurn(
   onCards: () => Promise<void> = async () => {},
 ): Promise<void> {
   const text = (await phase(page).textContent()) ?? '';
-  const end = page.getByRole('button', { name: 'End phase' });
+  const end = nextStep(page);
   const own = territories(page, color);
 
   if (/Reinforce|Trade/.test(text)) {

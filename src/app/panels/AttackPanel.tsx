@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { battleOdds, type GameState } from '../../core';
+import { battleOdds, legalActions, type GameState } from '../../core';
 import { territoryName } from '../describe';
 import { useSettings } from '../settings';
 import { useGameStore } from '../store';
-import { EndPhase } from './EndPhase';
 
 /** Choosing an attack, and how to roll for it. */
 export function AttackPanel({ game }: { game: GameState }) {
@@ -15,17 +14,14 @@ export function AttackPanel({ game }: { game: GameState }) {
   const player = game.currentPlayer;
   const { from, to } = selection;
   if (!from || !to) {
+    const canAttack = legalActions(game).some((move) => move.type === 'blitz');
+    let hint = 'No attacks left. Tap Fortify to go on.';
+    if (canAttack) hint = 'Pick a territory with 2 or more armies.';
+    if (from) hint = `Pick a target next to ${territoryName(game, from)}.`;
     return (
       <>
         <h2 data-testid="phase">Attack</h2>
-        <p>
-          {from
-            ? `Pick a target next to ${territoryName(game, from)}.`
-            : 'Pick a territory with 2 or more armies.'}
-        </p>
-        <div className="buttons">
-          <EndPhase game={game} />
-        </div>
+        <p>{hint}</p>
       </>
     );
   }
@@ -71,7 +67,6 @@ export function AttackPanel({ game }: { game: GameState }) {
         >
           Blitz
         </button>
-        <EndPhase game={game} quiet />
       </div>
     </>
   );

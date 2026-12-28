@@ -126,8 +126,10 @@ function botRandom(state: GameState): RngHolder {
 }
 
 function randomMove(state: GameState, random: RngHolder): Action {
-  // Undoing would lead straight back here, and round in circles for ever.
-  const moves = legalActions(state).filter((move) => move.type !== 'undoPlacement');
+  // Going back would lead straight here again, and round in circles for ever.
+  const moves = legalActions(state).filter(
+    (move) => move.type !== 'undoPlacement' && move.type !== 'returnToAttack',
+  );
   const move: LegalAction | undefined = moves[nextInt(random, moves.length)];
   if (!move) throw new Error('There are no legal moves');
   if (!('minCount' in move)) return move;

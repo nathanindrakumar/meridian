@@ -30,7 +30,8 @@ export function HowToPlay() {
       <ScreenHeader title="How to play" onBack={() => show('menu')} />
       <p>
         Own every territory to win. In a Quick game, 70% of the map is enough. Each turn
-        has three parts, and only the first is compulsory.
+        has three parts, and only the first is compulsory. When you’re done with one, tap
+        the next in the bar under the map.
       </p>
 
       <h2>Your turn</h2>
@@ -47,7 +48,7 @@ export function HowToPlay() {
         </li>
         <li>
           <strong>Fortify.</strong> Move armies once, along a chain of your own land. That
-          ends your turn.
+          ends your turn. Until then, you can tap Attack to go back.
         </li>
       </ol>
 
