@@ -12,6 +12,28 @@
   --neutral: light-dark(#a0a4a8, #6b6f74);
   --button: light-dark(#e6e2d9, #2a2d31);
   --raised: light-dark(#ffffff, #1d2024);
+  /* How much of the top of the screen to keep clear. */
+  --top-edge: env(safe-area-inset-top);
+}
+
+/*
+ * From iOS 26, iPhones blur the top of a Home Screen app, which made the player bar hard
+ * to read. They leave the blur out if a solid bar is fixed to the top edge: as wide as the
+ * screen, more than 10px tall, and an element of its own rather than a ::before. So add
+ * one in the page's colour, and start everything else below it.
+ */
+@media (display-mode: standalone) {
+  :root {
+    --top-edge: max(env(safe-area-inset-top), 12px);
+  }
+
+  .top-edge {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 1;
+    height: var(--top-edge);
+    background-color: var(--background);
+  }
 }
 
 /* The Appearance setting, when it isn't "System". */
@@ -129,7 +151,7 @@ select {
   /* dvh is the height that is visible right now, whether Safari's toolbar is showing or not. */
   min-height: 100dvh;
   /* Keep clear of the notch and the Home indicator. */
-  padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+  padding: max(24px, var(--top-edge)) 24px max(24px, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -185,8 +207,7 @@ select {
   min-height: 100dvh;
   max-width: 480px;
   margin: 0 auto;
-  padding: calc(8px + env(safe-area-inset-top)) 16px
-    calc(20px + env(safe-area-inset-bottom));
+  padding: calc(8px + var(--top-edge)) 16px calc(20px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -471,7 +492,7 @@ dialog .buttons button {
   height: 100dvh;
   max-width: 480px;
   margin: 0 auto;
-  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  padding: var(--top-edge) 0 env(safe-area-inset-bottom);
   display: flex;
   flex-direction: column;
 }
