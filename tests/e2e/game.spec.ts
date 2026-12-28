@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
 /** Loads the menu. The dice are fixed, so that every run plays the same game. */
 async function openMenu(page: Page, luck = 0.3): Promise<void> {
@@ -7,6 +7,17 @@ async function openMenu(page: Page, luck = 0.3): Promise<void> {
     Math.random = () => value;
   }, luck);
   await page.goto('/');
+}
+
+/** Saves a picture. Animations skip to their end first, unless they are the point of it. */
+async function screenshot(
+  page: Page,
+  testInfo: TestInfo,
+  name: string,
+  animations: 'allow' | 'disabled' = 'disabled',
+): Promise<void> {
+  const path = `test-results/screenshots/${testInfo.project.name}-${name}.png`;
+  await page.screenshot({ path, animations });
 }
 
 const phase = (page: Page) => page.getByTestId('phase');
@@ -51,70 +62,70 @@ async function watchHeight(page: Page): Promise<() => Promise<number>> {
   return () => page.evaluate(() => Number(document.documentElement.dataset.extra));
 }
 
-test('play a turn by tapping: place, attack, move in and fortify', async ({
-  page,
-}, testInfo) => {
-  const shot = (name: string) =>
-    page.screenshot({
-      path: `test-results/screenshots/${testInfo.project.name}-${name}.png`,
-    });
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`play a turn by tapping, in ${colorScheme} mode`, async ({ page }, testInfo) => {
+    const shot = (name: string) => screenshot(page, testInfo, `${name}-${colorScheme}`);
 
-  await openMenu(page, 0.17);
-  await page.getByRole('button', { name: 'Start game' }).tap();
-  await shot('bot-turn');
-  expect(await waitForMe(page)).toBe('my turn');
+    await page.emulateMedia({ colorScheme });
+    await openMenu(page, 0.17);
+    await page.getByRole('button', { name: 'Start game' }).tap();
+    await shot('bot-turn');
+    expect(await waitForMe(page)).toBe('my turn');
 
-  // With this game's fixed dice, an attack from Winterdeep takes Fennimoor.
-  const source = page.getByRole('button', { name: /^Winterdeep/ });
-  const target = page.getByRole('button', { name: /^Fennimoor/ });
-  const slider = page.getByRole('slider', { name: 'Armies to move' });
+    // With this game's fixed dice, an attack from Winterdeep takes Fennimoor.
+    const source = page.getByRole('button', { name: /^Winterdeep/ });
+    const target = page.getByRole('button', { name: /^Fennimoor/ });
+    const slider = page.getByRole('slider', { name: 'Armies to move' });
 
-  // Reinforce: one tap places one army, Undo takes it back, All places the rest.
-  await expect(phase(page)).toHaveText(/Reinforce/);
-  const end = page.getByRole('button', { name: 'End phase' });
-  await expect(end).toBeDisabled();
-  const before = (await source.getAttribute('aria-label')) ?? '';
-  await source.tap();
-  await expect(source).not.toHaveAttribute('aria-label', before);
-  await shot('reinforce');
-  await expectNoScrolling(page);
-  await page.getByRole('button', { name: 'Undo' }).tap();
-  await expect(source).toHaveAttribute('aria-label', before);
-  await source.tap();
-  await page.getByRole('button', { name: /^All/ }).tap();
-  await end.tap();
+    // Reinforce: one tap places one army, Undo takes it back, All places the rest.
+    await expect(phase(page)).toHaveText(/Reinforce/);
+    const end = page.getByRole('button', { name: 'End phase' });
+    await expect(end).toBeDisabled();
+    const before = (await source.getAttribute('aria-label')) ?? '';
+    await source.tap();
+    await expect(source).not.toHaveAttribute('aria-label', before);
+    await shot('reinforce');
+    await expectNoScrolling(page);
+    await page.getByRole('button', { name: 'Undo' }).tap();
+    await expect(source).toHaveAttribute('aria-label', before);
+    await source.tap();
+    await page.getByRole('button', { name: /^All/ }).tap();
+    await end.tap();
 
-  // Attack: source, target, then Blitz.
-  await expect(phase(page)).toHaveText(/Attack/);
-  await source.tap();
-  await expect(target).toHaveAttribute('data-target', 'true');
-  await target.tap();
-  await expect(page.getByText(/% chance/)).toBeVisible();
-  await shot('attack');
-  await expectNoScrolling(page);
-  await page.getByRole('button', { name: 'Blitz' }).tap();
+    // Attack: source, target, then Blitz.
+    await expect(phase(page)).toHaveText(/Attack/);
+    await source.tap();
+    await expect(target).toHaveAttribute('data-target', 'true');
+    await target.tap();
+    await expect(page.getByText(/% chance/)).toBeVisible();
+    await shot('attack');
+    await expectNoScrolling(page);
+    await page.getByRole('button', { name: 'Blitz' }).tap();
 
-  // Move in: the slider starts at the most, and can be turned down.
-  await expect(phase(page)).toHaveText('You took Fennimoor');
-  await expect(slider).toHaveValue('7');
-  await slider.fill('4');
-  await shot('move-in');
-  await expectNoScrolling(page);
-  await page.getByRole('button', { name: 'Move in 4' }).tap();
-  await expect(target).toHaveAttribute('aria-label', 'Fennimoor, Blue, 4 armies');
+    // Move in: the slider starts at the most, and can be turned down.
+    await expect(phase(page)).toHaveText('You took Fennimoor');
+    await expect(slider).toHaveValue('7');
+    await slider.fill('4');
+    // The badge counts down first, and then the territory turns blue.
+    await expect(page.locator('.label.blue', { hasText: 'Fennimoor' })).toBeVisible();
+    await shot('move-in');
+    await expectNoScrolling(page);
+    await page.getByRole('button', { name: 'Move in 4' }).tap();
+    await expect(target).toHaveAttribute('aria-label', 'Fennimoor, Blue, 4 armies');
 
-  // Fortify: move some back, which ends the turn.
-  await end.tap();
-  await expect(phase(page)).toHaveText(/Fortify/);
-  await target.tap();
-  await source.tap();
-  await slider.fill('2');
-  await shot('fortify');
-  await expectNoScrolling(page);
-  await page.getByRole('button', { name: 'Move 2, end turn' }).tap();
-  await expect(target).toHaveAttribute('aria-label', 'Fennimoor, Blue, 2 armies');
-  await expect(phase(page)).toHaveText(/turn/);
-});
+    // Fortify: move some back, which ends the turn.
+    await end.tap();
+    await expect(phase(page)).toHaveText(/Fortify/);
+    await target.tap();
+    await source.tap();
+    await slider.fill('2');
+    await shot('fortify');
+    await expectNoScrolling(page);
+    await page.getByRole('button', { name: 'Move 2, end turn' }).tap();
+    await expect(target).toHaveAttribute('aria-label', 'Fennimoor, Blue, 2 armies');
+    await expect(phase(page)).toHaveText(/turn/);
+  });
+}
 
 test('six players fit on the screen in dark mode', async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -134,9 +145,7 @@ test('six players fit on the screen in dark mode', async ({ page }, testInfo) =>
     await expect(phase(page)).toHaveText('Fortify');
     await page.getByRole('button', { name: 'End phase' }).tap();
   }
-  await page.screenshot({
-    path: `test-results/screenshots/${testInfo.project.name}-six-players-dark.png`,
-  });
+  await screenshot(page, testInfo, 'six-players-dark');
   await expectNoScrolling(page);
   await expect(page.getByRole('button', { name: 'Menu' })).toBeInViewport({ ratio: 1 });
 });
@@ -162,6 +171,141 @@ test('a tap that just misses a territory still counts', async ({ page }) => {
   await expect(territory).not.toHaveAttribute('aria-label', before);
 });
 
+/** Moves two fingers apart or together over the middle of the map, then lifts them. */
+async function pinch(page: Page, from: number, to: number): Promise<void> {
+  // Playwright can only tap with one finger, so this sends what the browser would.
+  await page.locator('svg.map').evaluate(
+    (svg, gaps) => {
+      const box = svg.getBoundingClientRect();
+      const middle = box.left + box.width / 2;
+      const y = box.top + box.height / 2;
+      const send = (type: string, finger: 1 | 2, gap: number) => {
+        const x = middle + (finger === 1 ? -gap : gap) / 2;
+        const target = document.elementFromPoint(x, y) ?? svg;
+        const options = { pointerId: finger, isPrimary: finger === 1, bubbles: true };
+        target.dispatchEvent(
+          new PointerEvent(type, { ...options, clientX: x, clientY: y }),
+        );
+      };
+      for (const type of ['pointerdown', 'pointermove', 'pointerup']) {
+        const gap = type === 'pointerdown' ? gaps.from : gaps.to;
+        send(type, 1, gap);
+        send(type, 2, gap);
+      }
+    },
+    { from, to },
+  );
+}
+
+test('pinching zooms the map, dragging moves it, and taps still work', async ({
+  page,
+}, testInfo) => {
+  await openMenu(page, 0.17);
+  await page.getByRole('button', { name: 'Start game' }).tap();
+  await waitForMe(page);
+  const map = page.locator('svg.map');
+  const territory = page.getByRole('button', { name: /^Stillmark/ });
+  const width = async () => (await territory.boundingBox())?.width ?? 0;
+  const label = (await territory.getAttribute('aria-label')) ?? '';
+  const start = await width();
+
+  await pinch(page, 50, 100);
+  await expect.poll(width).toBeCloseTo(start * 2, 0);
+  await pinch(page, 20, 200);
+  await expect.poll(width).toBeCloseTo(start * 3, 0);
+  await expectNoScrolling(page);
+
+  // A drag that starts and ends on land moves the map, and doesn't count as a tap.
+  const left = async () => (await territory.boundingBox())?.x ?? 0;
+  const before = await left();
+  const box = await map.boundingBox();
+  if (!box) throw new Error('The map is not on the screen');
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 20, y);
+  await page.mouse.move(x + 40, y);
+  await page.mouse.up();
+  await expect.poll(left).toBeCloseTo(before + 40, 0);
+  await expect(territory).toHaveAttribute('aria-label', label);
+  await expect(page.locator('[aria-pressed="true"]')).toHaveCount(0);
+
+  await territory.tap();
+  await expect(territory).not.toHaveAttribute('aria-label', label);
+  await screenshot(page, testInfo, 'zoomed');
+  await page.getByRole('button', { name: 'Whole map' }).tap();
+  await expect.poll(width).toBeCloseTo(start, 0);
+  await expect(page.getByRole('button', { name: 'Whole map' })).toHaveCount(0);
+});
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  const still = reducedMotion === 'reduce';
+
+  test(`dice and refused taps ${still ? 'fade' : 'move'} with Reduce Motion ${still ? 'on' : 'off'}`, async ({
+    page,
+  }, testInfo) => {
+    await page.emulateMedia({ reducedMotion });
+    await openMenu(page, 0.17);
+    await page.getByRole('button', { name: 'Start game' }).tap();
+    await waitForMe(page);
+    const animation = (selector: string) =>
+      page
+        .locator(selector)
+        .first()
+        .evaluate((element) => getComputedStyle(element).animationName);
+
+    // Someone else's land shakes when you try to place an army on it.
+    await page.getByRole('button', { name: /^Fennimoor/ }).tap();
+    await expect(page.locator('.shake')).toHaveText(/Fennimoor/);
+    expect(await animation('.shake')).toBe(still ? 'blink' : 'shake');
+
+    await page.getByRole('button', { name: /^Winterdeep/ }).tap();
+    await expect(page.locator('.shake')).toHaveCount(0);
+    await page.getByRole('button', { name: /^All/ }).tap();
+    await page.getByRole('button', { name: 'End phase' }).tap();
+    await page.getByRole('button', { name: /^Winterdeep/ }).tap();
+    await page.getByRole('button', { name: /^Fennimoor/ }).tap();
+    await page.getByRole('button', { name: 'Roll' }).tap();
+    // Three dice against two.
+    await expect(page.locator('.die')).toHaveCount(5);
+    expect(await animation('.die')).toBe(still ? 'appear' : 'tumble');
+    await page.waitForTimeout(700); // Long enough for the dice to settle.
+    await screenshot(page, testInfo, `dice-${reducedMotion}`, 'allow');
+    // By the end, the badge shows the same number as the button VoiceOver reads.
+    const label = await page
+      .getByRole('button', { name: /^Fennimoor/ })
+      .getAttribute('aria-label');
+    const badge = page.locator('.label', { hasText: 'Fennimoor' }).locator('.count');
+    expect(label).toContain(`, ${await badge.textContent()} arm`);
+  });
+}
+
+for (const { name, height, rem } of [
+  { name: 'behind Safari’s toolbars', height: 548, rem: 17 },
+  { name: 'with very large text', height: 667, rem: 30 },
+]) {
+  test(`everything can be reached on a small iPhone ${name}`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 375, height });
+    await openMenu(page, 0.17);
+    await page.addStyleTag({ content: `html { font-size: ${rem}px !important }` });
+    await page.getByRole('button', { name: 'Start game' }).tap();
+    await waitForMe(page);
+    await page.getByRole('button', { name: /^Winterdeep/ }).tap();
+    await page.getByRole('button', { name: /^All/ }).tap();
+    await expectNoScrolling(page);
+    await page.getByRole('button', { name: 'End phase' }).tap();
+    await page.getByRole('button', { name: /^Winterdeep/ }).tap();
+    await page.getByRole('button', { name: /^Fennimoor/ }).tap();
+    await screenshot(page, testInfo, `small-${rem}`);
+    await expectNoScrolling(page);
+    await page.getByRole('button', { name: 'Blitz' }).tap();
+    await expect(phase(page)).toHaveText('You took Fennimoor');
+    await expectNoScrolling(page);
+  });
+}
+
 test('tapping the sea clears the choice', async ({ page }) => {
   await openMenu(page);
   await page.getByRole('button', { name: 'Start game' }).tap();
@@ -175,10 +319,7 @@ test('tapping the sea clears the choice', async ({ page }) => {
 });
 
 test('a whole game against 3 Normal bots reaches the end', async ({ page }, testInfo) => {
-  const shot = (name: string) =>
-    page.screenshot({
-      path: `test-results/screenshots/${testInfo.project.name}-${name}.png`,
-    });
+  const shot = (name: string) => screenshot(page, testInfo, name);
   test.setTimeout(90_000);
   await openMenu(page, 0.7);
   await page.getByRole('button', { name: 'Start game' }).tap();
@@ -193,10 +334,13 @@ test('a whole game against 3 Normal bots reaches the end', async ({ page }, test
     if (/Reinforce|Trade/.test(text)) {
       const cards = page.getByRole('button', { name: /^Cards/ });
       if (await cards.isEnabled()) {
+        // The button stands out whenever there is a set to trade, and only then.
+        const inviting = await cards.evaluate((it) => it.matches('.pulse, .primary'));
         await cards.tap();
         await shot('cards');
         await expectNoScrolling(page);
         const trade = page.getByRole('button', { name: /^Trade/ });
+        expect(await trade.isEnabled()).toBe(inviting);
         await (
           (await trade.isEnabled()) ? trade : page.getByRole('button', { name: 'Back' })
         ).tap();

@@ -18,8 +18,8 @@ export function AttackPanel({ game }: { game: GameState }) {
         <h2 data-testid="phase">Attack</h2>
         <p>
           {from
-            ? `Tap a highlighted territory to attack from ${territoryName(game, from)}.`
-            : 'Tap one of your territories with 2 or more armies.'}
+            ? `Pick a target next to ${territoryName(game, from)}.`
+            : 'Pick a territory with 2 or more armies.'}
         </p>
         <div className="buttons">
           <EndPhase game={game} />
@@ -32,7 +32,9 @@ export function AttackPanel({ game }: { game: GameState }) {
   const theirs = game.territories[to]?.armies ?? 0;
   const maxDice = Math.min(game.rules.maxAttackDice, mine - 1);
   const dice = Math.min(chosenDice ?? maxDice, maxDice);
-  const chance = Math.round(100 * battleOdds(game.rules, mine, theirs).winChance);
+  // No blitz is ever certain, so never round to 0% or 100%.
+  const { winChance } = battleOdds(game.rules, mine, theirs);
+  const chance = Math.min(Math.max(Math.round(100 * winChance), 1), 99);
 
   return (
     <>
@@ -58,12 +60,12 @@ export function AttackPanel({ game }: { game: GameState }) {
           Roll
         </button>
         <button
-          className="notice"
+          className="primary"
           onClick={() => act({ type: 'blitz', player, from, to })}
         >
           Blitz
         </button>
-        <EndPhase game={game} />
+        <EndPhase game={game} quiet />
       </div>
     </>
   );

@@ -1,4 +1,7 @@
-/* Colours come from the palette in docs/PLAN.md. Milestone 5 does the real styling. */
+/*
+ * Colours come from the palette in docs/PLAN.md. The players' colours are the only strong
+ * ones, so buttons and text stay neutral.
+ */
 :root {
   color-scheme: light dark;
   --background: #f4f2ed;
@@ -6,6 +9,8 @@
   --text: #121417;
   --text-muted: #5c5f63;
   --neutral: #a0a4a8;
+  --button: #e6e2d9;
+  --raised: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -15,6 +20,8 @@
     --text: #f4f2ed;
     --text-muted: #a0a4a8;
     --neutral: #6b6f74;
+    --button: #2a2d31;
+    --raised: #1d2024;
   }
 }
 
@@ -41,29 +48,71 @@
   --player: var(--neutral);
 }
 
+/*
+ * On iPhone and iPad, sizes in rem follow the text size chosen in the phone's settings.
+ * Only they understand -webkit-touch-callout, which is how this finds them.
+ */
+@supports (-webkit-touch-callout: none) {
+  html {
+    font: -apple-system-body;
+  }
+}
+
 body {
   margin: 0;
   background: var(--background);
   color: var(--text);
   font-family: -apple-system, system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.25;
   /* Stops quick taps from zooming in or selecting text. */
   touch-action: manipulation;
   -webkit-user-select: none;
   user-select: none;
   overscroll-behavior: none;
-  /* Selected territories have their own outline, so skip the browser's tap flash. */
+  /* Everything that can be tapped shows it in its own way. */
   -webkit-tap-highlight-color: transparent;
 }
 
 button,
 select {
   min-height: 44px;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 12px;
+  background: var(--button);
+  color: var(--text);
   font: inherit;
+  font-weight: 500;
 }
 
-button.primary,
-button.notice {
+button {
+  transition: opacity 0.15s;
+}
+
+button:active:enabled {
+  opacity: 0.6;
+}
+
+button:disabled {
+  color: var(--text-muted);
+  opacity: 0.5;
+}
+
+/* The one button on screen that matters most. */
+button.primary {
+  background: var(--text);
+  color: var(--background);
   font-weight: 600;
+}
+
+button.primary:disabled {
+  opacity: 0.25;
+}
+
+:is(button, select, input):focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
 }
 
 /* Menu ------------------------------------------------------------------- */
@@ -89,19 +138,36 @@ button.notice {
 }
 
 .menu p {
-  margin: 0 0 12px;
+  margin: 0 0 20px;
   color: var(--text-muted);
+}
+
+.menu label,
+.menu button {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 300px;
 }
 
 .menu label {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  width: 220px;
+}
+
+.menu select {
+  min-width: 8rem;
+  padding-right: 2.25rem;
+  /* iPhones drop the arrow once a menu has its own colour, so draw one. */
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23808488' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.875rem center;
 }
 
 .menu button {
-  width: 220px;
+  min-height: 52px;
+  margin-top: 12px;
 }
 
 /* Game ------------------------------------------------------------------- */
@@ -121,6 +187,8 @@ button.notice {
   align-items: center;
   gap: 4px;
   padding: 4px 8px;
+  /* Six players only just fit, so this text stops growing with the phone's text size. */
+  font-size: min(1rem, 18px);
 }
 
 .players ul {
@@ -137,26 +205,43 @@ button.notice {
   display: grid;
   grid-template-columns: auto auto;
   align-items: center;
-  column-gap: 3px;
-  padding: 1px 5px;
-  border: 2px solid transparent;
-  border-radius: 8px;
+  align-content: center;
+  box-sizing: border-box;
+  height: 44px;
+  column-gap: 4px;
+  padding: 2px 6px;
+  border-radius: 10px;
   font-variant-numeric: tabular-nums;
+  transition: background-color 0.3s;
 }
 
 .players small {
   grid-column: 2;
-  min-height: 1rem;
-  font-size: 0.75rem;
-  line-height: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.75em;
+  color: var(--text-muted);
 }
 
 .players li[aria-current] {
-  border-color: var(--text);
+  background: color-mix(in srgb, var(--player) 30%, var(--background));
+}
+
+.players small:empty {
+  display: none;
+}
+
+.players li[aria-current] small {
+  color: var(--text);
 }
 
 .players li.out {
   opacity: 0.35;
+}
+
+.players button {
+  font-size: 0.9375em;
 }
 
 .dot {
@@ -166,11 +251,38 @@ button.notice {
   background: var(--player);
 }
 
+.card-icon {
+  box-sizing: border-box;
+  width: 7px;
+  height: 10px;
+  border: 1.5px solid;
+  border-radius: 2px;
+}
+
+/* Map -------------------------------------------------------------------- */
+
 /* The map takes whatever height is left over, and keeps its shape. */
-.map {
+.map-area {
   flex: 1;
   min-height: 0;
+  position: relative;
+}
+
+.map {
+  display: block;
   width: 100%;
+  height: 100%;
+  /* The map does its own zooming and dragging, so Safari shouldn't try. */
+  touch-action: none;
+}
+
+.whole-map {
+  position: absolute;
+  right: 8px;
+  bottom: 4px;
+  background: var(--text);
+  color: var(--background);
+  font-size: 0.875rem;
 }
 
 .sea-route {
@@ -187,33 +299,57 @@ button.notice {
   fill: color-mix(in srgb, var(--player) 35%, var(--land));
   stroke: var(--background);
   stroke-width: 1.5;
+  /* A conquered territory fades to its new colour. */
+  transition: fill 0.3s;
 }
 
 .label circle {
   fill: var(--player);
+  transition:
+    fill 0.3s,
+    opacity 0.3s;
 }
 
 .label text {
   text-anchor: middle;
   dominant-baseline: central;
   fill: var(--text);
+  transition: opacity 0.3s;
 }
 
 .label .name {
   font-size: 7.25px;
+  font-weight: 500;
+  /* An edge in the colour of the land keeps outlines from running through the letters. */
+  paint-order: stroke;
+  stroke: color-mix(in srgb, var(--player) 35%, var(--land));
+  stroke-width: 1.75px;
+  stroke-linejoin: round;
 }
 
-.label .count {
-  fill: #ffffff;
+.label .count,
+.tally {
   font-family: ui-rounded, system-ui, sans-serif;
   font-size: 11.5px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
+.label .count {
+  fill: #ffffff;
+  /* A darker edge, so that white can be read on orange and sky too. */
+  paint-order: stroke;
+  stroke: color-mix(in srgb, var(--player) 70%, #000000);
+  stroke-width: 1.5px;
+}
+
 /* The land itself stays solid, or the sea routes would show through it. */
 .territory.dimmed polygon {
   fill: color-mix(in srgb, var(--player) 12%, var(--land));
+}
+
+.label.dimmed .name {
+  stroke: color-mix(in srgb, var(--player) 12%, var(--land));
 }
 
 .label.dimmed text,
@@ -228,6 +364,7 @@ button.notice {
 
 /* Decorations never get in the way of a tap. */
 .label,
+.battle,
 .continent-border,
 .continent {
   pointer-events: none;
@@ -243,111 +380,335 @@ button.notice {
 .continent {
   text-anchor: middle;
   dominant-baseline: central;
-  fill: var(--text);
-  font-size: 9.5px;
+  fill: var(--text-muted);
+  font-size: 9px;
   font-weight: 700;
+  /* An edge in the colour of the sea, so that a sea route stops short of the text. */
+  paint-order: stroke;
+  stroke: var(--background);
+  stroke-width: 4px;
+  stroke-linejoin: round;
 }
 
 .outline {
   fill: none;
   stroke: var(--text);
-  stroke-width: 2;
-  stroke-dasharray: 5 3;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+  stroke-linejoin: round;
+  /* Measured on the screen, so that zooming in doesn't make it thicker. */
+  vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
 
 .outline.picked {
-  stroke-width: 3;
+  stroke-width: 2.5;
   stroke-dasharray: none;
 }
 
-/* The height is fixed, so the map doesn't jump about as the controls change. */
+/* Battles and refused taps ------------------------------------------------ */
+
+/* Everything here plays once, when React adds it to the page. */
+.plate {
+  animation: leave 0.3s 1.4s both;
+}
+
+.plate > rect {
+  fill: var(--raised);
+  stroke: var(--text-muted);
+  stroke-width: 0.5;
+}
+
+.die {
+  /* Turn around the middle of the die, and not the corner of the map. */
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tumble var(--replay) ease-out both;
+}
+
+.die rect {
+  fill: var(--player);
+}
+
+.die circle {
+  fill: #ffffff;
+}
+
+/* Once the dice have settled, the ones that lost fade. */
+.die.lost rect,
+.die.lost circle {
+  animation: lose 0.2s var(--replay) both;
+}
+
+.flash {
+  fill: none;
+  stroke: var(--player);
+  stroke-width: 3;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: flash 0.5s var(--replay) both;
+}
+
+.tally {
+  text-anchor: middle;
+  fill: var(--text);
+  paint-order: stroke;
+  stroke: var(--background);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  animation: tally 1.2s var(--replay) both;
+}
+
+.shake {
+  animation: shake 0.3s;
+}
+
+@keyframes tumble {
+  from {
+    transform: rotate(-270deg) scale(0.3);
+    opacity: 0;
+  }
+}
+
+@keyframes lose {
+  to {
+    opacity: 0.35;
+  }
+}
+
+@keyframes flash {
+  from {
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+@keyframes tally {
+  0% {
+    transform: translateY(4px);
+    opacity: 0;
+  }
+  15%,
+  75% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes shake {
+  25%,
+  75% {
+    transform: translateX(-3px);
+  }
+  50% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    background: var(--text);
+    color: var(--background);
+  }
+}
+
+@keyframes leave {
+  to {
+    opacity: 0;
+  }
+}
+
+/* These replace the movement above when the phone asks for less of it. */
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes appear-then-leave {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  15%,
+  75% {
+    opacity: 1;
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .die {
+    animation-name: appear;
+  }
+  .flash {
+    animation-name: leave;
+  }
+  .tally {
+    animation-name: appear-then-leave;
+  }
+  .shake {
+    animation-name: blink;
+  }
+}
+
+/* Panel ------------------------------------------------------------------ */
+
+/*
+ * The height is fixed, so the map doesn't jump about as the controls change. With very
+ * large text the panel stops growing at half the screen, and the controls scroll.
+ */
 .panel {
   box-sizing: border-box;
-  height: 208px;
+  height: 12rem;
+  max-height: 50dvh;
   padding: 0 12px 8px;
   display: flex;
   flex-direction: column;
 }
 
+/* Safari's toolbars leave little room on a small iPhone, so the log gives some up. */
+@media (max-height: 600px) {
+  .panel {
+    height: 10.75rem;
+  }
+}
+
 .phases {
+  flex: none;
   display: flex;
-  justify-content: space-around;
+  gap: 6px;
   margin: 0;
-  padding: 4px 0;
+  padding: 0;
   list-style: none;
-  font-size: 0.875rem;
+  font-size: min(0.8125rem, 4.5vw);
+  text-align: center;
   color: var(--text-muted);
 }
 
+.phases li {
+  flex: 1;
+  padding: 4px 0;
+  border-bottom: 3px solid var(--button);
+  transition: border-color 0.3s;
+}
+
 .phases li[aria-current] {
+  border-color: var(--player);
   color: var(--text);
-  font-weight: 700;
+  font-weight: 600;
+}
+
+.controls {
+  overflow-y: auto;
+  /* Room for the outline around a focused button, which scrolling would cut off. */
+  margin: 0 -4px;
+  padding: 0 4px;
 }
 
 .panel h2 {
-  margin: 4px 0;
+  margin: 8px 0 2px;
   font-size: 1.0625rem;
+  line-height: 1.25;
 }
 
 .panel p {
-  margin: 4px 0;
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--text-muted);
 }
 
 .buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  margin: 6px 0;
+  margin: 8px 0 4px;
 }
 
 .buttons button {
   /* Share out the spare width, but never squeeze a label onto two lines. */
   flex: 1 0 auto;
-  padding: 0 6px;
+  padding: 0 0.5rem;
   white-space: nowrap;
 }
 
+/* One control with a part for each number of dice. */
 .dice {
   display: flex;
+  border-radius: 12px;
+  background: var(--button);
 }
 
 .dice button {
-  width: 32px;
+  min-width: 36px;
+  background: none;
 }
 
-button[aria-pressed='true'] {
-  outline: 2px solid var(--text);
-  outline-offset: -2px;
+.dice button[aria-pressed='true'] {
+  background: var(--raised);
+  box-shadow: inset 0 0 0 2px var(--text);
+  font-weight: 700;
+}
+
+.pulse {
+  animation: pulse 1.6s ease-in-out infinite;
 }
 
 .cards {
   display: flex;
   gap: 6px;
+  margin-top: 6px;
   overflow-x: auto;
 }
 
-.cards button {
-  flex: none;
+.card {
+  flex: 1 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 0.5rem;
+  font-size: 0.9375rem;
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--button);
 }
 
-.cards button.owned {
+.card.owned {
   font-weight: 700;
+}
+
+.card[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--text);
 }
 
 .slider {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
 }
 
 .slider input {
   flex: 1;
   height: 36px;
+  margin: 0;
+  accent-color: var(--text);
 }
 
 /*
- * Fills the space the controls leave, newest line at the bottom. An older line that
- * doesn't fit wraps into a second column, which is out of sight, so none is cut in half.
+ * Fills the space the controls leave, newest line at the bottom. A line that doesn't fit
+ * wraps into a second column, which is out of sight, so none is cut in half.
  */
 .log {
   flex: 1;
@@ -360,6 +721,12 @@ button[aria-pressed='true'] {
   list-style: none;
   font-size: 0.8125rem;
   color: var(--text-muted);
+}
+
+/* An empty first item, because the first one never wraps, even if it doesn't fit. */
+.log::before {
+  content: '';
+  width: 100%;
 }
 
 .log li {

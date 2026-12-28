@@ -52,6 +52,8 @@ export function nearestTo(
 export interface TapResult {
   selection: Selection;
   action: Action | null;
+  /** Whether the tap can't do anything here, so that the map can shake its head. */
+  refused: boolean;
 }
 
 export function tapTerritory(
@@ -59,7 +61,13 @@ export function tapTerritory(
   selection: Selection,
   id: TerritoryId,
 ): TapResult {
-  const nothing: TapResult = { selection: NOTHING, action: null };
+  const nothing: TapResult = { selection: NOTHING, action: null, refused: false };
+  const refuse: TapResult = { ...nothing, refused: true };
+  const select = (from: TerritoryId, to: TerritoryId | null): TapResult => ({
+    selection: { from, to },
+    action: null,
+    refused: false,
+  });
 
   switch (game.phase) {
     case 'setup':
@@ -68,9 +76,9 @@ export function tapTerritory(
       const canPlace = legalActions(game).some(
         (move) => move.type === 'place' && move.territory === id,
       );
-      if (!canPlace) return nothing;
+      if (!canPlace) return refuse;
       return {
-        selection: { from: id, to: null },
+        ...select(id, null),
         action: { type: 'place', player: game.currentPlayer, territory: id, count: 1 },
       };
     }
@@ -78,15 +86,16 @@ export function tapTerritory(
     case 'attack':
     case 'fortify': {
       // A possible destination wins over a possible new starting point.
-      if (targetsFor(game, selection.from).has(id)) {
-        return { selection: { from: selection.from, to: id }, action: null };
+      if (selection.from && targetsFor(game, selection.from).has(id)) {
+        return select(selection.from, id);
       }
+      if (id === selection.from) return nothing;
       const canStart = possibleMoves(game).some((move) => move.from === id);
-      if (!canStart || id === selection.from) return nothing;
-      return { selection: { from: id, to: null }, action: null };
+      return canStart ? select(id, null) : refuse;
     }
 
     case 'occupy':
+      return refuse;
     case 'gameOver':
       return nothing;
   }

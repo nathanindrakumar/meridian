@@ -28,14 +28,16 @@ export function PlayerBar({ game }: { game: GameState }) {
             // `key` tells React which item is which when a list changes.
             <li
               key={player.color}
-              className={player.alive ? '' : 'out'}
+              className={`${player.color} ${player.alive ? '' : 'out'}`}
               aria-current={current ? 'true' : undefined}
               aria-label={`${colorName(player)}: ${territories} territories, ${cards} cards`}
             >
-              <span className={`dot ${player.color}`} />
+              <span className="dot" />
               <b>{territories}</b>
-              {/* Always there, even when empty, so the bar keeps its height. */}
-              <small>{cards > 0 && `▯${cards}`}</small>
+              <small>
+                {cards > 0 && <span className="card-icon" />}
+                {cards > 0 && cards}
+              </small>
             </li>
           );
         })}

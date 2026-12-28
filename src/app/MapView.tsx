@@ -1,9 +1,12 @@
 import { useMemo, type MouseEvent } from 'react';
 import { getMap, type GameState, type Point, type Territory } from '../core';
+import { BattleEffects } from './BattleEffects';
 import { territoryLabel } from './describe';
 import { continentBorders } from './shapes';
 import { isBotTurn, useGameStore } from './store';
 import { nearestTo, targetsFor } from './taps';
+import { useReplay } from './useReplay';
+import { ZoomArea } from './ZoomArea';
 
 /** The map is drawn on a grid this wide, then stretched to fit the screen. */
 const WIDTH = 300;
@@ -13,7 +16,8 @@ const TAP_REACH = 30;
 
 /** The board: an SVG image in which every territory can be tapped. */
 export function MapView({ game }: { game: GameState }) {
-  const { selection, tap, clearSelection, skipBotTurn } = useGameStore();
+  const { selection, battle, refusal, tap, clearSelection, skipBotTurn } = useGameStore();
+  const replay = useReplay(battle);
   const map = getMap(game.mapId);
   const height = WIDTH / map.aspectRatio;
 
@@ -40,16 +44,30 @@ export function MapView({ game }: { game: GameState }) {
 
   const pointOf = (id: string): Point =>
     place(map.territories.find((t) => t.id === id)?.labelPoint ?? [0, 0]);
+  /** The centre of a badge, a little above the label point to leave room for the name. */
+  const badgeOf = (id: string): Point => {
+    const [x, y] = pointOf(id);
+    return [x, y - 3];
+  };
 
   const outlineOf = (territory: Territory) =>
     territory.polygon.map((point) => place(point).join()).join(' ');
   const isPicked = (id: string) => id === selection.from || id === selection.to;
 
+  /** Who holds a territory and with how many armies, or did, while a battle replays. */
+  const holderOf = (id: string) => {
+    const { owner = -1, armies = 0 } = game.territories[id] ?? {};
+    if (replay && id === battle?.from) return { owner, armies: replay[0] };
+    if (replay && id === battle?.to) return { owner: battle.defender, armies: replay[1] };
+    return { owner, armies };
+  };
+
   /** The class names for a territory's colour, and for fading into the background. */
   const styleOf = (territory: Territory) => {
     const { id } = territory;
     const dimmed = choosing && !targets.has(id) && !isPicked(id);
-    return `${colorOf(game, territory)} ${dimmed ? 'dimmed' : ''}`;
+    const color = game.players[holderOf(id).owner]?.color ?? 'neutral';
+    return `${color} ${dimmed ? 'dimmed' : ''}`;
   };
 
   /** Handles a tap that hit no territory: either a near miss or the open sea. */
@@ -67,9 +85,9 @@ export function MapView({ game }: { game: GameState }) {
   };
 
   return (
-    <svg
-      className="map"
-      viewBox={`0 0 ${WIDTH} ${height}`}
+    <ZoomArea
+      width={WIDTH}
+      height={height}
       // Taps on a territory also reach the map underneath it, unless they are stopped there.
       onClick={botTurn ? skipBotTurn : tapSea}
     >
@@ -99,7 +117,9 @@ export function MapView({ game }: { game: GameState }) {
               tap(id);
             }}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && !botTurn) tap(id);
+              if (event.key !== 'Enter' && event.key !== ' ') return;
+              event.preventDefault(); // Space would scroll the page.
+              if (!botTurn) tap(id);
             }}
           >
             <polygon points={outlineOf(territory)} />
@@ -132,24 +152,36 @@ export function MapView({ game }: { game: GameState }) {
           VoiceOver skips them, because each territory's button already says it all. */}
       <g aria-hidden="true">
         {map.territories.map((territory) => {
-          const [x, y] = place(territory.labelPoint);
+          const { id, name } = territory;
+          const [x, y] = badgeOf(id);
+          const shake = refusal?.territory === id;
           return (
-            <g key={territory.id} className={`label ${styleOf(territory)}`}>
-              <circle cx={x} cy={y - 3} r={10} />
-              <text className="count" x={x} y={y - 3}>
-                {game.territories[territory.id]?.armies}
+            <g
+              // A new key makes React replace the label, which starts the shake again.
+              key={shake ? `${id}-${refusal.id}` : id}
+              className={`label ${styleOf(territory)} ${shake ? 'shake' : ''}`}
+            >
+              <circle cx={x} cy={y} r={10} />
+              <text className="count" x={x} y={y}>
+                {holderOf(id).armies}
               </text>
-              <text className="name" x={x} y={y + 12}>
-                {territory.name}
+              <text className="name" x={x} y={y + 15}>
+                {name}
               </text>
             </g>
           );
         })}
+        {battle && (
+          <BattleEffects
+            key={battle.id}
+            battle={battle}
+            game={game}
+            from={badgeOf(battle.from)}
+            to={badgeOf(battle.to)}
+            size={[WIDTH, height]}
+          />
+        )}
       </g>
-    </svg>
+    </ZoomArea>
   );
-}
-
-function colorOf(game: GameState, { id }: Territory): string {
-  return game.players[game.territories[id]?.owner ?? -1]?.color ?? 'neutral';
 }

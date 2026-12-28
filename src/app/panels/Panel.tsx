@@ -11,7 +11,8 @@ export function Panel({ game }: { game: GameState }) {
   const log = useGameStore((store) => store.log);
   const botTurn = isBotTurn(game);
   return (
-    <section className="panel">
+    // The current player's colour marks the phase.
+    <section className={`panel ${game.players[game.currentPlayer]?.color ?? ''}`}>
       <PhaseBar game={game} />
       <div className="controls">
         {botTurn ? <BotPanel game={game} /> : <PhaseControls game={game} />}

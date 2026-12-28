@@ -157,3 +157,45 @@ it('plays whole games through the store', () => {
     expect(store().log.at(-1)).toMatch(/won the game/);
   }
 });
+
+describe('what the map animates', () => {
+  const attack = { type: 'attack', player: 0, from: 'i01', to: 'i02', dice: 3 } as const;
+  const duel = () => position(3, { i01: [0, 30], i02: [1, 30], i05: [1, 1] });
+
+  it('keeps the latest battle, and gives each one a new id', () => {
+    load(duel());
+    expect(store().battle).toBeNull();
+    store().act(attack);
+    const first = store().battle!;
+    expect(first.rolls).toHaveLength(1);
+    store().act(attack);
+    expect(store().battle!.id).not.toBe(first.id);
+    // Other actions leave it alone, so that its animation can finish.
+    const second = store().battle;
+    store().act({ type: 'endPhase', player: 0 });
+    expect(store().battle).toBe(second);
+  });
+
+  it('shows no battle after skipping a turn', () => {
+    load(duel());
+    store().act(attack);
+    store().act({ type: 'endPhase', player: 0 });
+    store().act({ type: 'endPhase', player: 0 });
+    store().skipBotTurn();
+    expect(store().battle).toBeNull();
+  });
+
+  it('remembers a refused tap, and gives each one a new id', () => {
+    load(duel());
+    store().tap('i01');
+    expect(store().refusal).toBeNull();
+    store().clearSelection();
+    store().tap('i05');
+    const first = store().refusal!;
+    expect(first.territory).toBe('i05');
+    store().tap('i05');
+    expect(store().refusal!.id).not.toBe(first.id);
+    store().tap('i01');
+    expect(store().refusal).toBeNull();
+  });
+});

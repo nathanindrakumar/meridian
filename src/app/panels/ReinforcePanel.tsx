@@ -26,7 +26,7 @@ export function ReinforcePanel({ game }: { game: GameState }) {
 
   // Every army is placed but the phase can't end, so the rules must want a trade.
   const mustTrade = left === 0 && !moves.some((move) => move.type === 'endPhase');
-  let hint = 'Tap your territories to place them, one army per tap.';
+  let hint = 'Tap your land to place them, one at a time.';
   if (mustTrade) hint = 'You hold too many cards. Trade a set to carry on.';
   else if (left === 0) hint = 'All armies placed.';
   else if (territory) hint = `Add more to ${territoryName(game, territory)}:`;
@@ -52,7 +52,7 @@ export function ReinforcePanel({ game }: { game: GameState }) {
           Undo
         </button>
         <button
-          className={canTrade ? 'notice' : ''}
+          className={mustTrade ? 'primary' : canTrade ? 'pulse' : ''}
           disabled={hand.length === 0}
           onClick={() => setShowCards(true)}
         >
