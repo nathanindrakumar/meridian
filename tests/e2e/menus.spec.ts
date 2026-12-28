@@ -129,7 +129,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
   });
 }
 
-/** No army badge may hide more than a sliver of another territory's name. */
+/** No army badge may hide any part of another territory's name. */
 async function expectReadableNames(page: Page): Promise<void> {
   const hidden = await page.locator('svg.map .label').evaluateAll((labels) => {
     const parts = labels.map((label) => ({
@@ -151,8 +151,8 @@ async function expectReadableNames(page: Page): Promise<void> {
           return badge !== own && Math.hypot(dx, dy) < radius;
         }),
       );
-      const share = covered.length / points.length;
-      return share > 0.08 ? [`${name.textContent}: ${Math.round(share * 100)}%`] : [];
+      const share = Math.round((100 * covered.length) / points.length);
+      return covered.length > 0 ? [`${name.textContent}: ${share}%`] : [];
     });
   });
   expect(hidden).toEqual([]);
