@@ -1,5 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#0072B2" stroke-width="3">
-  <circle cx="32" cy="32" r="26" />
-  <ellipse cx="32" cy="32" rx="11" ry="26" />
-  <path d="M6 32h52" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <mask id="gaps">
+    <circle cx="256" cy="256" r="168" fill="#fff" />
+    <g fill="none" stroke="#000" stroke-width="16">
+      <ellipse cx="256" cy="256" rx="72" ry="168" />
+      <path d="M80 256h352" />
+    </g>
+  </mask>
+  <g mask="url(#gaps)">
+    <path fill="#0072B2" d="M80 80h176v176H80z" />
+    <path fill="#009E73" d="M256 80h176v176H256z" />
+    <path fill="#CC79A7" d="M80 256h176v176H80z" />
+    <path fill="#D55E00" d="M256 256h176v176H256z" />
+    <path fill="#56B4E9" d="M184 256a72 168 0 0 1 144 0z" />
+    <path fill="#E69F00" d="M184 256a72 168 0 0 0 144 0z" />
+  </g>
 </svg>

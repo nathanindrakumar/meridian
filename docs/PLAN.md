@@ -4,7 +4,7 @@
 
 ## Overview and goals
 
-Meridian (a working codename) is a clean, fast territory-conquest strategy game, played mainly against AI opponents, with pass-and-play for friends sharing one phone. Phase 1 builds it as a web app you play in Safari or from your Home Screen. Phase 2 turns it into an iOS app.
+Meridian is a clean, fast territory-conquest strategy game, played mainly against AI opponents, with pass-and-play for friends sharing one phone. Phase 1 builds it as a web app you play in Safari or from your Home Screen. Phase 2 turns it into an iOS app.
 
 Building for the web first means every Phase 1 milestone can be built, tested and played from your phone in Claude Code cloud sessions. You won’t need a Mac, the Apple Developer Program or TestFlight until Phase 2.
 
@@ -619,7 +619,8 @@ section before starting any task.
 Decided: the repo is public for now, which also keeps macOS builds free in Phase 2. Everything in it is visible to anyone, including `docs/PLAN.md` and `CLAUDE.md`. The decisions below can wait until the milestone named.
 
 - [ ] Map theme: an archipelago, one supercontinent, or something else. Needed by M4.
-- [ ] Final app name, checked for App Store availability and existing trademarks, and whether to buy a matching domain. Needed by M8.
+- [x] Final app name: Meridian. The live address is https://meridian.nathan-indrakumar.workers.dev, with no custom domain for now.
+- [ ] Check the name again before the App Store listing: several games on Steam and some registered trademarks use the word "Meridian". Needed by M11.
 - [ ] Phase 2 route: wrap with Capacitor or rebuild in SwiftUI. Needed at M9.
 - [ ] Is a Mac available for Phase 2? If not, the options are a second-hand Mac mini or GitHub Actions macOS runners. Needed at M9.
 - [ ] iOS pricing: free, or a single upfront price. The web version stays free, and ads and in-app purchases are ruled out. Needed by M11.

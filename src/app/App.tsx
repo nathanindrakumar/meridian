@@ -1,5 +1,6 @@
 import { useLayoutEffect } from 'react';
 import { Game } from './Game';
+import { HowToPlay } from './HowToPlay';
 import { Menu } from './Menu';
 import { NewGame } from './NewGame';
 import { useSettings, type Settings } from './settings';
@@ -19,6 +20,7 @@ export function App() {
 
   if (screen === 'game' && game) return <Game game={game} />;
   if (screen === 'newGame') return <NewGame />;
+  if (screen === 'howToPlay') return <HowToPlay />;
   if (screen === 'settings') return <SettingsScreen />;
   return <Menu />;
 }

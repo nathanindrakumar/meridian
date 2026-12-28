@@ -48,6 +48,7 @@ export function Menu() {
         Quick start
       </button>
       <button onClick={() => show('newGame')}>New game</button>
+      <button onClick={() => show('howToPlay')}>How to play</button>
       <button onClick={() => show('settings')}>Settings</button>
       {/* Only offered here, so that an update never interrupts a game. */}
       {applyUpdate && (
@@ -55,6 +56,7 @@ export function Menu() {
           Update available. Tap to reload.
         </button>
       )}
+      <small>No data is collected.</small>
 
       {asking && (
         <Confirm action="Start" onConfirm={quickStart} onCancel={() => setAsking(false)}>
