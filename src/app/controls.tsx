@@ -1,5 +1,5 @@
 /** Small building blocks that several screens share. */
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 interface ChoiceProps<T extends string> {
   label: string;
@@ -88,8 +88,16 @@ export function Confirm({ children, action, onConfirm, onCancel }: ConfirmProps)
   );
 }
 
-/** The heading of a screen, with a way back to the menu. */
+/** The heading of a screen, with a way back to the one before. */
 export function ScreenHeader({ title, onBack }: { title: string; onBack: () => void }) {
+  // The browser keeps its place on the page when React swaps the screen, which could
+  // leave a new screen half scrolled. So a screen with this header starts at the top.
+  // The braces matter: without them this would return what scrollTo returns. In newer
+  // browsers that is a Promise, and React would try to call it on the way out.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+
   return (
     <header className="screen-header">
       <button onClick={onBack}>Back</button>

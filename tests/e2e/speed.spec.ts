@@ -22,14 +22,14 @@ test('Hard decides fast enough to keep the map smooth', async ({ page }, testInf
   await page.addScriptTag({ content: script?.code ?? '' });
 
   const times = await page.evaluate(() => {
-    const { createGame, chooseAction, applyAction } = (
+    const { createGame, chooseAction, applyAction, MAPS } = (
       window as unknown as { core: typeof import('../../src/core') }
     ).core;
     const all: number[] = [];
-    for (let seed = 1; seed <= 3; seed++) {
+    for (const { id: mapId } of MAPS) {
       let state = createGame({
-        mapId: 'meridian-world',
-        seed,
+        mapId,
+        seed: 1,
         seats: (['blue', 'green', 'orange', 'sky'] as const).map((color) => ({
           name: color,
           color,

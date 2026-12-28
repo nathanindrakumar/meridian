@@ -2,23 +2,24 @@
 
 import copy
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
-from shapely.geometry import Polygon, box
+from shapely.geometry import Point, Polygon, box
 
+import find_seeds
 import mapfile
 import mapgen
 import svg2map
 
 ROOT = Path(__file__).parents[2]
-MAP_FILE = ROOT / "src/maps/meridian-world.json"
-PREVIEW_FILE = ROOT / "docs/meridian-world.svg"
 
 
-@pytest.fixture(scope="module")
-def settings():
-    return mapfile.load_settings()
+# A fixture with params runs every test that uses it once for each map.
+@pytest.fixture(scope="module", params=mapfile.map_ids())
+def settings(request):
+    return mapfile.load_settings(request.param)
 
 
 @pytest.fixture(scope="module")
@@ -31,6 +32,7 @@ def small_settings():
     return {
         "id": "small",
         "name": "Small",
+        "description": "Four squares.",
         "version": 1,
         "aspect_ratio": 1.0,
         "sea_routes": [],
@@ -45,22 +47,28 @@ def squares():
     return [box(i / 4, 0.2, (i + 1) / 4, 0.5) for i in range(4)]
 
 
-# The map in the game ---------------------------------------------------------
+# The maps in the game --------------------------------------------------------
 
 
 def test_the_game_uses_exactly_what_the_generator_draws(settings, world):
     """Fails if the settings were changed without running mapgen.py again."""
-    assert MAP_FILE.read_text() == mapfile.to_json(world)
-    assert PREVIEW_FILE.read_text() == mapfile.to_svg(world)
+    name = settings["id"]
+    assert (ROOT / f"src/maps/{name}.json").read_text() == mapfile.to_json(world)
+    assert (ROOT / f"docs/maps/{name}.svg").read_text() == mapfile.to_svg(world)
 
 
 def test_meets_the_design_targets(world):
     mapfile.check(world)
-    assert 36 <= len(world["territories"]) <= 42
-    assert len(world["continents"]) == 6
+    assert 24 <= len(world["territories"]) <= 42
+    assert 4 <= len(world["continents"]) <= 6
     for continent in world["continents"]:
         members = [t for t in world["territories"] if t["continent"] == continent["id"]]
         assert 4 <= len(members) <= 12
+
+
+def test_an_unknown_map_gives_a_list_of_the_real_ones():
+    with pytest.raises(mapfile.MapError, match="atlantis.*meridian-world"):
+        mapfile.load_settings("atlantis")
 
 
 def test_the_preview_converts_back_to_the_same_map(settings, world, tmp_path):
@@ -68,6 +76,7 @@ def test_the_preview_converts_back_to_the_same_map(settings, world, tmp_path):
     copy_of_preview = tmp_path / "drawing.svg"
     copy_of_preview.write_text(mapfile.to_svg(world))
     again = svg2map.convert(copy_of_preview, settings)
+    mapfile.check(again)
     for before, after in zip(world["territories"], again["territories"], strict=True):
         assert after["id"] == before["id"]
         assert after["name"] == before["name"]
@@ -140,6 +149,14 @@ def test_check_catches_territories_that_only_meet_at_a_corner():
         mapfile.check(mapfile.build(small_settings(), shapes))
 
 
+def test_check_catches_territories_that_only_seem_to_touch():
+    shapes = [box(0, 0.2, 0.25, 0.4), box(0.25, 0.2, 0.5, 0.5)]
+    # t03 lies below both, and there is a thin gap between t02 and t04.
+    shapes += [box(0.25, 0.5, 0.75, 0.8), box(0.51, 0.2, 0.75, 0.5)]
+    with pytest.raises(mapfile.MapError, match="t02 and t04 seem to touch"):
+        mapfile.check(mapfile.build(small_settings(), shapes))
+
+
 def test_check_catches_a_territory_too_narrow_for_its_badge():
     shapes = squares()
     shapes[3] = box(0.75, 0.2, 0.81, 0.5)
@@ -152,6 +169,114 @@ def test_check_catches_a_sea_route_drawn_over_other_land():
     settings["sea_routes"] = [["t01", "t04"]]
     with pytest.raises(mapfile.MapError, match="t01.*t04.*crosses t02"):
         mapfile.check(mapfile.build(settings, squares()))
+
+
+def test_a_map_with_a_problem_still_gets_a_picture_but_not_into_the_game(tmp_path):
+    (tmp_path / "docs/maps").mkdir(parents=True)
+    (tmp_path / "src/maps").mkdir(parents=True)
+    shapes = squares()
+    shapes[3] = box(0.8, 0.2, 1, 0.5)  # An island that no sea route leads to.
+    with pytest.raises(mapfile.MapError, match="t04"):
+        mapfile.save(mapfile.build(small_settings(), shapes), tmp_path)
+    assert (tmp_path / "docs/maps/small.svg").exists()
+    assert not (tmp_path / "src/maps/small.json").exists()
+
+    mapfile.save(mapfile.build(small_settings(), squares()), tmp_path)
+    assert (tmp_path / "src/maps/small.json").exists()
+
+
+# Drawing land ----------------------------------------------------------------
+
+
+def draw(*continents):
+    """Generates a map from (territory names, outline) pairs, or lists of such islands."""
+    settings = small_settings()
+    settings["seed"] = 1
+    settings["continents"] = []
+    for index, islands in enumerate(continents):
+        pieces = [{"territories": names, "outline": outline} for names, outline in islands]
+        land = pieces[0] if len(pieces) == 1 else {"islands": pieces}
+        settings["continents"].append(
+            {"id": f"c{index}", "name": f"C{index}", "bonus": 1, "label": [0.5, 0.99], **land}
+        )
+    return mapgen.generate(settings)
+
+
+def rectangle(left, top, right, bottom):
+    return [[left, top], [right, top], [right, bottom], [left, bottom]]
+
+
+def test_a_continent_can_be_several_islands():
+    world = draw(
+        [(["P", "Q"], rectangle(0.05, 0.1, 0.45, 0.4)), (["R"], rectangle(0.6, 0.1, 0.9, 0.4))],
+        [(["S", "T"], rectangle(0.1, 0.5, 0.6, 0.8))],
+    )
+    assert [(t["name"], t["continent"]) for t in world["territories"]] == [
+        ("P", "c0"),
+        ("Q", "c0"),
+        ("R", "c0"),
+        ("S", "c1"),
+        ("T", "c1"),
+    ]
+    assert [t["neighbors"] for t in world["territories"]] == [["t02"], ["t01"], [], ["t05"], ["t04"]]
+
+
+def test_an_island_with_one_territory_is_rounded_all_the_way_round():
+    world = draw([(["P"], rectangle(0.2, 0.2, 0.8, 0.8))])
+    island = mapfile.shapes_of(world)["t01"]
+    corners = [Point(x, y) for x in (0.2, 0.8) for y in (0.2, 0.8)]
+    assert min(island.distance(corner) for corner in corners) > 0.03
+
+
+def test_an_inland_sea_stays_sea():
+    # Four strips, each touching the next, around a hole in the middle.
+    world = draw(
+        [(["P"], rectangle(0.1, 0.1, 0.65, 0.35))],
+        [(["Q"], rectangle(0.65, 0.1, 0.9, 0.65))],
+        [(["R"], rectangle(0.35, 0.65, 0.9, 0.9))],
+        [(["S"], rectangle(0.1, 0.35, 0.35, 0.9))],
+    )
+    shapes = mapfile.shapes_of(world).values()
+    assert len(shapes) == 4
+    assert not any(shape.contains(Point(0.5, 0.5)) for shape in shapes)
+
+
+def test_a_continent_can_have_a_seed_of_its_own():
+    settings = small_settings() | {"seed": 1}
+    for index, continent in enumerate(settings["continents"]):
+        continent["territories"] = [f"{continent['name']}{number}" for number in range(5)]
+        continent["outline"] = rectangle(0.05 + index / 2, 0.1, 0.45 + index / 2, 0.7)
+    before = mapgen.generate(settings)["territories"]
+    settings["continents"][1]["seed"] = 3
+    after = mapgen.generate(settings)["territories"]
+    assert after[:5] == before[:5]
+    assert after[5:] != before[5:]
+
+
+def test_finds_seeds_that_make_a_clear_map(monkeypatch):
+    # Few enough to be quick. The rectangles share a border, so the second has to fit.
+    monkeypatch.setattr(find_seeds, "SEEDS", range(1, 6))
+    settings = small_settings() | {"seed": 1}
+    for index, continent in enumerate(settings["continents"]):
+        continent["territories"] = [f"{continent['name']}{number}" for number in range(4)]
+        continent["outline"] = rectangle(0.1 + index * 0.4, 0.1, 0.5 + index * 0.4, 0.8)
+    with ThreadPoolExecutor() as pool:
+        found = list(find_seeds.find(settings, pool))
+    assert [continent for continent, _seed, _score in found] == ["a", "b"]
+    for continent, (_id, seed, score) in zip(settings["continents"], found, strict=True):
+        assert score >= 1
+        continent["seed"] = seed
+    mapfile.check(mapgen.generate(settings))
+
+
+def test_the_preview_shows_every_continent_however_many_there_are():
+    world = mapfile.build(small_settings(), squares())
+    world["continents"] = [
+        {**world["continents"][0], "id": f"c{number}"} for number in range(9)
+    ]
+    for territory in world["territories"]:
+        territory["continent"] = "c8"
+    assert mapfile.to_svg(world).count("<path") == 4
 
 
 # Hand-drawn maps -------------------------------------------------------------

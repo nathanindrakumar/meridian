@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addSeat, QUICK_START, toSeats } from '../../src/app/seats';
 import { readSave } from '../../src/app/save';
 import { isBotTurn, isHandoff, useGameStore } from '../../src/app/store';
-import { chooseAction, type GameState } from '../../src/core';
+import { chooseAction, getMap, MAPS, type GameState } from '../../src/core';
 import { position } from '../helpers/game';
 import { fakeStorage } from '../helpers/storage';
 
@@ -38,6 +38,18 @@ it('starts a game with the chosen seats and rules', () => {
   expect(game().rules.winPercent).toBe(70);
   const human = game().players.filter((player) => player.kind === 'human');
   expect(human).toMatchObject([{ name: 'You', color: 'blue' }]);
+});
+
+it.each(MAPS.map((map) => map.id))('plays, saves and resumes a game on %s', (mapId) => {
+  store().startGame({ seats: toSeats(QUICK_START), mapId, seed: 3 });
+  expect(game().mapId).toBe(mapId);
+  expect(Object.keys(game().territories)).toHaveLength(getMap(mapId).territories.length);
+  for (let move = 0; move < 30 && isBotTurn(game()); move++) store().playBotMove();
+  const before = game();
+
+  useGameStore.setState(useGameStore.getInitialState(), true);
+  store().restore();
+  expect(game()).toEqual(before);
 });
 
 describe('saving', () => {

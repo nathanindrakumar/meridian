@@ -1,4 +1,3 @@
-import { useLayoutEffect } from 'react';
 import { DEFAULT_RULES } from '../core';
 import { ScreenHeader } from './controls';
 import { useGameStore } from './store';
@@ -11,13 +10,6 @@ function list(items: readonly (string | number)[]): string {
 /** The rules and the controls, on one page. */
 export function HowToPlay() {
   const show = useGameStore((store) => store.show);
-  // The browser keeps its place on the page when React swaps the screen, which could
-  // leave a new screen half scrolled.
-  // The braces matter: without them this would return what scrollTo returns. In newer
-  // browsers that is a Promise, and React would try to call it on the way out.
-  useLayoutEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
 
   // Straight from the rules, so that this page can't fall behind them.
   const { territoriesPerArmy, minReinforcements, maxAttackDice, maxDefendDice } =

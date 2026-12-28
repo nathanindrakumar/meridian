@@ -11,6 +11,7 @@ import {
   chooseAction,
   createGame,
   RuleError,
+  STANDARD_MAP,
   type Action,
   type GameState,
   type RuleSet,
@@ -28,6 +29,8 @@ export type Screen = 'menu' | 'newGame' | 'howToPlay' | 'settings' | 'game';
 
 export interface NewGame {
   seats: Seat[];
+  /** Leave it out for the standard map. */
+  mapId?: string;
   /** Rules to change from the standard ones. */
   rules?: Partial<RuleSet>;
   seed: number;
@@ -168,7 +171,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   },
 
   startGame: (options) => {
-    const game = createGame({ mapId: 'meridian-world', ...options });
+    const game = createGame({ mapId: STANDARD_MAP, ...options });
     set({ ...EMPTY, screen: 'game', game, savedAt: Date.now() });
   },
 

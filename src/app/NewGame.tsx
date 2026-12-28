@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import type { PlayerColor } from '../core';
+import { getMap, STANDARD_MAP, type PlayerColor } from '../core';
+import { ChooseMap } from './ChooseMap';
 import { Confirm, ScreenHeader, Toggle } from './controls';
+import { MapPreview } from './MapPreview';
 import {
   addSeat,
   changeSeat,
@@ -16,9 +18,11 @@ import {
 } from './seats';
 import { randomSeed, useGameStore } from './store';
 
-/** Choosing who plays, and by which rules. */
+/** Choosing the map, who plays, and by which rules. */
 export function NewGame() {
   const { game, show, startGame } = useGameStore();
+  const [mapId, setMapId] = useState(STANDARD_MAP);
+  const [choosingMap, setChoosingMap] = useState(false);
   const [seats, setSeats] = useState(QUICK_START);
   const [rules, setRules] = useState({
     quickGame: false,
@@ -29,11 +33,42 @@ export function NewGame() {
 
   const someonePlays = seats.some((seat) => seat.player === 'human');
   const start = () =>
-    startGame({ seats: toSeats(seats), rules: toRules(rules), seed: randomSeed() });
+    startGame({
+      seats: toSeats(seats),
+      mapId,
+      rules: toRules(rules),
+      seed: randomSeed(),
+    });
+
+  // This screen lends its place to the list of maps, rather than leaving through the store.
+  // That way React keeps the players and rules that are filled in already.
+  if (choosingMap) {
+    return (
+      <ChooseMap
+        chosen={mapId}
+        onChoose={(id) => {
+          setMapId(id);
+          setChoosingMap(false);
+        }}
+        onBack={() => setChoosingMap(false)}
+      />
+    );
+  }
+  const map = getMap(mapId);
 
   return (
     <main className="screen">
       <ScreenHeader title="New game" onBack={() => show('menu')} />
+
+      <h2>Map</h2>
+      <button className="map-choice" onClick={() => setChoosingMap(true)}>
+        <MapPreview map={map} />
+        <span>
+          <strong>{map.name}</strong>
+          <small>{map.territories.length} territories</small>
+        </span>
+        <span>Change</span>
+      </button>
 
       <h2>Players</h2>
       <ul className="seats">

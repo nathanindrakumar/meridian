@@ -4,5 +4,6 @@ CLAUDE.md
 docs/PLAN.md
 # Written by npm run golden:update, one action per line.
 tests/fixtures/
-# Written by tools/mapgen, one territory per line.
-src/maps/meridian-world.json
+# Written by tools/mapgen, one territory per line. Islet is written by hand.
+src/maps/*.json
+!src/maps/islet.json

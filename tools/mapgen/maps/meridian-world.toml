@@ -1,4 +1,4 @@
-# The Meridian map. Change it here, then run: python tools/mapgen/mapgen.py
+# The Meridian map. Change it here, then run: python tools/mapgen/mapgen.py meridian-world
 #
 # Outlines are rough: the generator rounds and bends them. x runs from 0 to 1 across the
 # map and y from 0 to 1.333 down it. Continents that share two points are joined by land.
@@ -6,6 +6,7 @@
 
 id = "meridian-world"
 name = "Meridian"
+description = "The original map. Four lands, linked by sea."
 version = 1
 aspect_ratio = 0.75
 

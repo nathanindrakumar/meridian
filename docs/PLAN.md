@@ -19,7 +19,7 @@ Existing Risk-style apps have cluttered interfaces and dated graphics. The bar i
 - Installable: added to the Home Screen, it opens full-screen and plays offline.
 - No accounts, servers, ads, analytics or data collection. The game is static files on free hosting.
 
-**Out of scope for Phase 1:** online multiplayer, accounts, multiple maps, sound, and a layout designed for desktop or iPad (they get the phone layout, centred).
+**Out of scope for Phase 1:** online multiplayer, accounts, sound, and a layout designed for desktop or iPad (they get the phone layout, centred).
 
 **Phase 2:** the iOS app, either by wrapping the web app with Capacitor or by rebuilding it natively in SwiftUI. You choose after playing web v1; see “Phase 2: moving to iOS”.
 
@@ -135,7 +135,7 @@ meridian/
 **App layer**
 
 - `useGameStore` holds the current `GameState`, sends actions to the engine, queues events for animation, runs AI turns with a short delay between actions, and autosaves.
-- Screens: `MainMenu`, `NewGame`, `Game` (map, top bar, phase bar, action panel), `PassDevice`, `GameOver`, `Settings`, `HowToPlay`. One piece of state picks the screen, so no router is needed.
+- Screens: `MainMenu`, `NewGame`, `ChooseMap`, `Game` (map, top bar, phase bar, action panel), `PassDevice`, `GameOver`, `Settings`, `HowToPlay`. One piece of state picks the screen, so no router is needed.
 
 ## Game rules specification
 
@@ -197,6 +197,17 @@ v1 ships one original fictional map of 36–42 territories in 6 continents, stor
 - Sea routes between non-touching territories are drawn as thin dashed lines.
 - All territory and continent names are invented.
 
+**More maps**
+
+Maps added after v1 follow the same targets, except that they may have 24–42 territories in 4–6 continents. Each one should look different at a glance and play differently.
+
+| Map | Territories | What sets it apart |
+| --- | --- | --- |
+| Meridian | 40 | The standard map: four lands, linked by sea |
+| Innermere | 40 | One land around an inland sea, with narrow necks between the continents |
+| Lantern Isles | 32 | Every continent is a group of islands |
+| Twinshore | 24 | Two coasts across a strait, for a shorter game |
+
 **JSON format**
 
 Coordinates run 0–1 across the map's width and height.
@@ -205,6 +216,7 @@ Coordinates run 0–1 across the map's width and height.
 {
   "id": "meridian-world",
   "name": "Meridian",
+  "description": "The original map. Four lands, linked by sea.",
   "version": 1,
   "aspectRatio": 0.75,
   "continents": [
@@ -241,6 +253,7 @@ A second script, `svg2map.py`, converts a hand-drawn SVG (one path per territory
 - The whole map is one connected graph.
 - Every continent has at least 2 territories and a bonus above 0.
 - Every label point sits inside its polygon, and no polygon crosses itself (checked in the Python tool).
+- Territories that aren’t neighbours are far enough apart to see it (checked in the Python tool).
 
 ## Visual and interaction design
 
@@ -355,6 +368,7 @@ Pass-and-play needs only per-seat setup and a handoff screen, because the board 
 **New game**
 
 - The main menu has a one-tap Quick Start (you against 3 Normal AIs) and a New Game screen.
+- New Game starts with the map: a small picture and its name. Tapping it opens Choose a Map, which shows a picture of every map. Quick Start always uses the standard map.
 - New Game: 2–6 seats. Each seat is Human or AI, with a difficulty for AI, a name, and a unique colour.
 - Rule options, all off by default: Quick game (70% win), Manual setup, Classic fortify.
 
@@ -619,7 +633,7 @@ section before starting any task.
 
 Decided: the repo is public for now, which also keeps macOS builds free in Phase 2. Everything in it is visible to anyone, including `docs/PLAN.md` and `CLAUDE.md`. The decisions below can wait until the milestone named.
 
-- [ ] Map theme: an archipelago, one supercontinent, or something else. Needed by M4.
+- [x] Map theme: Meridian has four landmasses. The archipelago and the supercontinent became maps of their own.
 - [x] Final app name: Meridian. The live address is https://meridian.nathan-indrakumar.workers.dev, with no custom domain for now.
 - [ ] Check the name again before the App Store listing: several games on Steam and some registered trademarks use the word "Meridian". Needed by M11.
 - [ ] Phase 2 route: wrap with Capacitor or rebuild in SwiftUI. Needed at M9.
@@ -628,7 +642,7 @@ Decided: the repo is public for now, which also keeps macOS builds free in Phase
 
 **Backlog after web v1**
 
-- More maps, with a map picker.
+- More maps. The map picker and the first three extra maps are done.
 - A stats screen: wins by difficulty, streaks, longest game.
 - Export and import a save as a code, as a backup and to move games between devices.
 - Sound effects, off by default.

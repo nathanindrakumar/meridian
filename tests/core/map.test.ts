@@ -1,7 +1,14 @@
+import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { getMap, parseMap, type MapDefinition, type Point } from '../../src/core';
+import {
+  getMap,
+  MAPS,
+  parseMap,
+  STANDARD_MAP,
+  type MapDefinition,
+  type Point,
+} from '../../src/core';
 import islet from '../../src/maps/islet.json';
-import world from '../../src/maps/meridian-world.json';
 
 /** A copy of Islet that a test can damage. `any` lets it break the types on purpose. */
 function brokenIslet(damage: (map: any) => void): unknown {
@@ -19,19 +26,35 @@ describe('Islet, the test map', () => {
   });
 });
 
-describe('Meridian, the real map', () => {
-  const map = parseMap(world);
+describe('the maps to choose from', () => {
+  it('are every map file except Islet, starting with the standard one', () => {
+    const files = readdirSync('src/maps').map((file) => file.replace('.json', ''));
+    const ids = MAPS.map((map) => map.id);
+    expect([...ids, 'islet'].sort()).toEqual(files.sort());
+    expect(ids[0]).toBe(STANDARD_MAP);
+  });
 
-  it('has 36 to 42 territories, in 6 continents of 4 to 12', () => {
-    expect(map.territories.length).toBeGreaterThanOrEqual(36);
+  it('have different names', () => {
+    expect(new Set(MAPS.map((map) => map.name)).size).toBe(MAPS.length);
+  });
+});
+
+/** Every map as a [name, map] pair, which is what describe.each wants. */
+const named = (maps: MapDefinition[]) =>
+  maps.map((map): [string, MapDefinition] => [map.name, map]);
+
+describe.each(named(MAPS))('%s', (_name, map) => {
+  it('has 24 to 42 territories, in 4 to 6 continents of 4 to 12', () => {
+    expect(map.territories.length).toBeGreaterThanOrEqual(24);
     expect(map.territories.length).toBeLessThanOrEqual(42);
-    expect(map.continents).toHaveLength(6);
+    expect(map.continents.length).toBeGreaterThanOrEqual(4);
+    expect(map.continents.length).toBeLessThanOrEqual(6);
     for (const { id } of map.continents) {
       const size = map.territories.filter((t) => t.continent === id).length;
       expect(size).toBeGreaterThanOrEqual(4);
       expect(size).toBeLessThanOrEqual(12);
     }
-    expect(getMap('meridian-world')).toEqual(map);
+    expect(getMap(map.id)).toBe(map);
   });
 
   it('gives every territory and continent a different name', () => {
@@ -70,10 +93,7 @@ function cross([a, b]: [Point, Point], [c, d]: [Point, Point]): boolean {
   return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
 }
 
-describe.each<[string, MapDefinition]>([
-  ['Islet', parseMap(islet)],
-  ['Meridian', parseMap(world)],
-])('the shapes on %s', (_name, map) => {
+describe.each(named([parseMap(islet), ...MAPS]))('the shapes on %s', (_name, map) => {
   it('keep every label inside', () => {
     for (const { id, polygon, labelPoint } of map.territories) {
       expect(isInside(labelPoint, polygon), id).toBe(true);
@@ -101,6 +121,7 @@ describe.each<[string, MapDefinition]>([
 describe('parseMap', () => {
   it.each<[string, (map: any) => void, RegExp]>([
     ['a missing field', (m) => delete m.territories[0].name, /name/],
+    ['a map with no description', (m) => delete m.description, /description/],
     ['a field of the wrong type', (m) => (m.continents[0].bonus = '5'), /bonus/],
     ['a duplicate territory', (m) => (m.territories[1].id = 'i01'), /i01/],
     ['a duplicate continent', (m) => (m.continents[1].id = 'highmoor'), /highmoor/],

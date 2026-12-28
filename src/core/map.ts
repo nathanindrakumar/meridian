@@ -1,6 +1,9 @@
 /** Loads map files and checks that they make sense. */
+import innermere from '../maps/innermere.json';
 import islet from '../maps/islet.json';
+import lanternIsles from '../maps/lantern-isles.json';
 import meridianWorld from '../maps/meridian-world.json';
+import twinshore from '../maps/twinshore.json';
 import type { Continent, MapDefinition, Point, Territory } from './types';
 
 // ---------------------------------------------------------------------------
@@ -137,6 +140,7 @@ export function parseMap(json: unknown): MapDefinition {
   const map: MapDefinition = {
     id: readString(data.id, 'id'),
     name: readString(data.name, 'name'),
+    description: readString(data.description, 'description'),
     version: readPositive(data.version, 'version'),
     aspectRatio: readPositive(data.aspectRatio, 'aspectRatio'),
     continents: readList(data.continents, 'continents').map(readContinent),
@@ -166,12 +170,26 @@ export function parseMap(json: unknown): MapDefinition {
 // The maps in the game
 // ---------------------------------------------------------------------------
 
-/** Checked once, when the game loads. Add new maps here. Islet is only for tests. */
-const MAPS: MapDefinition[] = [meridianWorld, islet].map(parseMap);
+/**
+ * The maps that players choose from, in the order they are offered. They are checked once,
+ * when the game loads. Add new maps here.
+ */
+export const MAPS: MapDefinition[] = [
+  meridianWorld,
+  innermere,
+  lanternIsles,
+  twinshore,
+].map(parseMap);
+
+/** The id of the map for a game where nobody chose one. */
+export const STANDARD_MAP = meridianWorld.id;
+
+/** Islet is a tiny map that is only for tests, so players aren't offered it. */
+const ALL_MAPS = [...MAPS, parseMap(islet)];
 
 /** Finds a map by id. GameState stores only the id, which keeps saves small. */
 export function getMap(id: string): MapDefinition {
-  const map = MAPS.find((candidate) => candidate.id === id);
+  const map = ALL_MAPS.find((candidate) => candidate.id === id);
   if (!map) throw new Error(`Unknown map: ${id}`);
   return map;
 }

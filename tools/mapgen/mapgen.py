@@ -1,8 +1,10 @@
-"""Draws the Meridian map from the settings in meridian-world.toml.
+"""Draws maps from their settings files in tools/mapgen/maps.
 
-    python tools/mapgen/mapgen.py
+    python tools/mapgen/mapgen.py                  # All of them.
+    python tools/mapgen/mapgen.py meridian-world   # Just this one.
 """
 
+import argparse
 from itertools import combinations
 
 import numpy as np
@@ -55,19 +57,40 @@ def clarity(cells):
     return min(a.intersection(b).length for a, b in touching)
 
 
-def split_continent(outline, count, rng):
-    """Divides a continent many times over, and returns the clearest result."""
+def split_island(outline, count, rng):
+    """Divides an island many times over, and returns the clearest result."""
+    if count == 1:
+        return [outline]
     cells = max((split(outline, count, rng) for _ in range(ATTEMPTS)), key=clarity)
     # Read like a page: from top to bottom, and left to right within a row.
     return sorted(cells, key=lambda cell: (round(cell.centroid.y / 0.12), cell.centroid.x))
 
 
+def split_continent(continent, seed, index):
+    """Divides every island of a continent. The same seed always gives the same result."""
+    # Each continent has random numbers of its own, so changing one leaves the rest.
+    rng = np.random.default_rng([seed, index])
+    return [
+        cell
+        for island in mapfile.islands_of(continent)
+        for cell in split_island(Polygon(island["outline"]), len(island["territories"]), rng)
+    ]
+
+
 def round_corners(points):
-    """Chaikin's algorithm: cuts every corner twice, and keeps both ends where they are."""
+    """Chaikin's algorithm: cuts every corner twice, and keeps both ends where they are.
+
+    The coast of an island with one territory is a loop, which has no ends to keep.
+    """
+    is_loop = np.array_equal(points[0], points[-1])
     for _ in range(2):
         start, end = points[:-1], points[1:]
         cut = np.stack([0.75 * start + 0.25 * end, 0.25 * start + 0.75 * end], axis=1)
-        points = np.concatenate([points[:1], cut.reshape(-1, 2)[1:-1], points[-1:]])
+        cut = cut.reshape(-1, 2)
+        if is_loop:
+            points = np.concatenate([cut, cut[:1]])
+        else:
+            points = np.concatenate([points[:1], cut[1:-1], points[-1:]])
     return points
 
 
@@ -104,9 +127,16 @@ def soften(cells, wobble):
         fine = np.array(segmentize(LineString(points), 0.01).coords)
         softened.append(LineString(wobble(fine)).simplify(0.0015))
 
-    pieces = list(get_parts(polygonize(softened)))
+    # Land all the way round a sea turns the sea into a piece as well, so leave that out.
+    land = union_all(cells)
+    pieces = [
+        piece
+        for piece in get_parts(polygonize(softened))
+        if piece.intersection(land).area > piece.area / 2
+    ]
     if len(pieces) != len(cells):
-        raise MapError("A border is too short to bend. Try another seed")
+        # The waves in make_wobble can be steep enough to push one border across another.
+        raise MapError("Two borders cross after bending. Try other seeds, or another outline")
     # Pair each piece with the cell it came from: the one it overlaps most.
     matched = [max(pieces, key=lambda piece: piece.intersection(cell).area) for cell in cells]
     if len({id(piece) for piece in matched}) != len(cells):
@@ -118,16 +148,24 @@ def generate(settings):
     seed = settings["seed"]
     cells = []
     for index, continent in enumerate(settings["continents"]):
-        # Each continent has random numbers of its own, so changing one leaves the rest.
-        rng = np.random.default_rng([seed, index])
-        outline = Polygon(continent["outline"])
-        cells += split_continent(outline, len(continent["territories"]), rng)
+        cells += split_continent(continent, continent.get("seed", seed), index)
     wobble = make_wobble(np.random.default_rng(seed))
     return mapfile.build(settings, soften(cells, wobble))
 
 
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("maps", nargs="*", help="ids of the maps to draw (default: all)")
+    args = parser.parse_args()
+    for map_id in args.maps or mapfile.map_ids():
+        try:
+            mapfile.save(generate(mapfile.load_settings(map_id)))
+        except MapError as problem:
+            raise MapError(f"{map_id}: {problem}") from None
+
+
 if __name__ == "__main__":
     try:
-        mapfile.save(generate(mapfile.load_settings()))
+        main()
     except MapError as problem:
         raise SystemExit(f"Problem with the map: {problem}") from None
