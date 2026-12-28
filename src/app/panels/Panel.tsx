@@ -1,5 +1,4 @@
 import type { GameState } from '../../core';
-import { colorName } from '../describe';
 import { humanIsPlaying, isBotTurn, useGameStore } from '../store';
 import { AttackPanel } from './AttackPanel';
 import { FortifyPanel } from './FortifyPanel';
@@ -71,7 +70,7 @@ function BotPanel({ game }: { game: GameState }) {
   return (
     <>
       <h2 data-testid="phase">
-        {out ? 'You are out' : `${colorName(game.players[game.currentPlayer])}’s turn`}
+        {out ? 'Only bots are left' : `${game.players[game.currentPlayer]?.name}’s turn`}
       </h2>
       <p>
         {out ? 'Watch the others, or skip to the end.' : 'Tap the map or Skip to hurry.'}
@@ -84,16 +83,16 @@ function BotPanel({ game }: { game: GameState }) {
 }
 
 function GameOver({ game }: { game: GameState }) {
-  const quit = useGameStore((store) => store.quit);
+  const show = useGameStore((store) => store.show);
   const winner = game.players[game.winner ?? -1];
   return (
     <>
       <h2 data-testid="phase">
-        {winner?.kind === 'human' ? 'You won!' : `${colorName(winner)} won`}
+        {winner?.kind === 'human' ? `${winner.name} won!` : `${winner?.name} won`}
       </h2>
       <p>After {game.round} rounds.</p>
       <div className="buttons">
-        <button className="primary" onClick={quit}>
+        <button className="primary" onClick={() => show('newGame')}>
           New game
         </button>
       </div>

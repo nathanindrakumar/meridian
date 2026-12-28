@@ -16,6 +16,16 @@ In development: see [docs/PLAN.md](docs/PLAN.md) for the full plan.
 | `npm run golden:update` | Records the golden replays again after a rule change.      |
 | `npm run sim`           | Plays bots against each other. See below.                  |
 
+## Playing offline
+
+On an iPhone, open the site in Safari, tap Share, then **Add to Home Screen**. After the
+first visit the whole app is stored on the phone, so it also opens in airplane mode. The
+game in progress is saved after every move, and stays on that phone only.
+
+Offline play works in a build (`npm run build`, then `npm run preview`) but not in
+`npm run dev`. The Home Screen icons are drawn from
+[one SVG](tools/icons/icon.svg) by `node tools/icons/render.mjs`.
+
 ## Simulator
 
 ```bash

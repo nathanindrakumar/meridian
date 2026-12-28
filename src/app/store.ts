@@ -12,27 +12,37 @@ import {
   createGame,
   RuleError,
   type Action,
-  type Difficulty,
   type GameState,
-  type PlayerColor,
+  type RuleSet,
   type Seat,
   type TerritoryId,
 } from '../core';
 import { battleFrom, type Battle } from './battle';
 import { describeEvents } from './describe';
 import { haptic } from './haptic';
+import { clearSave, readSave, writeSave } from './save';
 import { NOTHING, tapTerritory, type Selection } from './taps';
 
+/** Which screen is showing. */
+export type Screen = 'menu' | 'newGame' | 'settings' | 'game';
+
 export interface NewGame {
-  /** How many bots to play against, from 1 to 5. */
-  opponents: number;
-  difficulty: Exclude<Difficulty, 'hard'>;
+  seats: Seat[];
+  /** Rules to change from the standard ones. */
+  rules?: Partial<RuleSet>;
   seed: number;
 }
 
 interface GameStore {
-  /** Null while the menu is showing. */
+  screen: Screen;
+  /** The game in progress. It stays here while another screen is showing. */
   game: GameState | null;
+  /** When the last move was made, in milliseconds since 1970. */
+  savedAt: number;
+  /** Whether there is a save that this version of the app can't open. */
+  saveProblem: boolean;
+  /** The last person to say they have the phone, by index. Null if nobody has yet. */
+  holder: number | null;
   selection: Selection;
   /** What has happened, newest last. */
   log: string[];
@@ -41,8 +51,13 @@ interface GameStore {
   /** The latest tap, if it couldn't do anything. The id is different every time. */
   refusal: { id: number; territory: TerritoryId } | null;
 
+  show: (screen: Screen) => void;
   startGame: (options: NewGame) => void;
-  quit: () => void;
+  /** Loads the saved game when the app opens, ready to resume. */
+  restore: () => void;
+  resume: () => void;
+  /** The next person has the phone. */
+  ready: () => void;
 
   /** Carries out one of the human player's actions. */
   act: (action: Action) => void;
@@ -55,8 +70,13 @@ interface GameStore {
   skipBotTurn: () => void;
 }
 
-const BOT_COLORS: PlayerColor[] = ['vermillion', 'green', 'orange', 'purple', 'sky'];
 const LOG_LENGTH = 30;
+
+/**
+ * A seed for a new game. This is the only place that uses real randomness, and everything
+ * in the game follows from it.
+ */
+export const randomSeed = () => Math.floor(Math.random() * 2 ** 32);
 
 /** Whether the game is waiting for a bot. */
 export function isBotTurn(game: GameState): boolean {
@@ -68,15 +88,12 @@ export function humanIsPlaying(game: GameState): boolean {
   return game.players.some((player) => player.kind === 'human' && player.alive);
 }
 
-function makeSeats({ opponents, difficulty }: NewGame): Seat[] {
-  const human: Seat = { name: 'You', color: 'blue', kind: 'human', difficulty: null };
-  const bots = BOT_COLORS.slice(0, opponents).map((color): Seat => ({
-    name: color.charAt(0).toUpperCase() + color.slice(1),
-    color,
-    kind: 'ai',
-    difficulty,
-  }));
-  return [human, ...bots];
+/** Whether the phone has to be passed on before the current player can start. */
+export function isHandoff({ game, holder }: Pick<GameStore, 'game' | 'holder'>): boolean {
+  // Setting up hands round the table one army at a time, and nobody has cards to hide.
+  if (!game || game.phase === 'setup' || game.phase === 'gameOver') return false;
+  const people = game.players.filter((player) => player.kind === 'human').length;
+  return people > 1 && !isBotTurn(game) && holder !== game.currentPlayer;
 }
 
 /** What should be selected after an action, so that the next tap is the obvious one. */
@@ -108,7 +125,7 @@ function selectAfter(before: GameState, after: GameState, action: Action): Selec
   }
 }
 
-type Progress = Pick<GameStore, 'game' | 'log' | 'selection' | 'battle'>;
+type Progress = Pick<GameStore, 'game' | 'savedAt' | 'log' | 'selection' | 'battle'>;
 
 /** Applies an action, and returns everything in the store that changes with it. */
 function advance(
@@ -119,6 +136,7 @@ function advance(
   const { state, events } = applyAction(game, action);
   return {
     game: state,
+    savedAt: Date.now(),
     log: [...log, ...describeEvents(game, events)].slice(-LOG_LENGTH),
     selection: selectAfter(game, state, action),
     // Between battles, keep the last one, so that its animation can finish.
@@ -129,6 +147,9 @@ function advance(
 /** The store before any game has started. */
 const EMPTY = {
   game: null,
+  savedAt: 0,
+  saveProblem: false,
+  holder: null,
   selection: NOTHING,
   log: [],
   battle: null,
@@ -138,18 +159,33 @@ const EMPTY = {
 // create() makes the store. `set` changes some of its fields and `get` reads them.
 export const useGameStore = create<GameStore>()((set, get) => ({
   ...EMPTY,
+  screen: 'menu',
 
-  startGame: (options) => {
-    const { seed } = options;
-    const game = createGame({ mapId: 'meridian-world', seats: makeSeats(options), seed });
-    set({ ...EMPTY, game });
+  show: (screen) => {
+    // A finished game has nothing left to resume.
+    if (get().game?.phase === 'gameOver') set(EMPTY);
+    set({ screen });
   },
 
-  quit: () => set(EMPTY),
+  startGame: (options) => {
+    const game = createGame({ mapId: 'meridian-world', ...options });
+    set({ ...EMPTY, screen: 'game', game, savedAt: Date.now() });
+  },
+
+  restore: () => {
+    const save = readSave();
+    if (save === 'unreadable') set({ saveProblem: true });
+    else if (save) set(save);
+  },
+
+  // Whoever resumes may not be the person who was playing, so ask again.
+  resume: () => set({ screen: 'game', selection: NOTHING, battle: null, holder: null }),
+
+  ready: () => set({ holder: get().game?.currentPlayer ?? null }),
 
   act: (action) => {
     const { game } = get();
-    if (!game || isBotTurn(game)) return;
+    if (!game || isBotTurn(game) || isHandoff(get())) return;
     try {
       const next = advance(game, get(), action);
       set(next);
@@ -163,7 +199,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
 
   tap: (id) => {
     const { game, selection, refusal, act } = get();
-    if (!game || isBotTurn(game)) return;
+    if (!game || isBotTurn(game) || isHandoff(get())) return;
     const result = tapTerritory(game, selection, id);
     set({
       selection: result.selection,
@@ -198,3 +234,10 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     set({ ...next, battle: null });
   },
 }));
+
+// Autosave: runs after every change to the store, wherever it came from.
+useGameStore.subscribe(({ game, savedAt, log }, before) => {
+  if (!game || game === before.game) return;
+  if (game.phase === 'gameOver') clearSave();
+  else writeSave({ savedAt, game, log });
+});

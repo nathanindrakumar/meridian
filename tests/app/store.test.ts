@@ -1,35 +1,162 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { isBotTurn, useGameStore } from '../../src/app/store';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { addSeat, QUICK_START, toSeats } from '../../src/app/seats';
+import { readSave } from '../../src/app/save';
+import { isBotTurn, isHandoff, useGameStore } from '../../src/app/store';
 import { chooseAction, type GameState } from '../../src/core';
 import { position } from '../helpers/game';
+import { fakeStorage } from '../helpers/storage';
 
 const store = () => useGameStore.getState();
 const game = () => store().game!;
 
-/** Puts a hand-made position into the store. Player 0 is human and the others are bots. */
-function load(state: GameState): void {
+/** Puts a hand-made position into the store, where only `humans` are people. */
+function load(state: GameState, humans = [0]): void {
   state.players = state.players.map((player, index) => ({
     ...player,
-    name: index === 0 ? 'You' : player.name,
-    kind: index === 0 ? 'human' : 'ai',
-    difficulty: index === 0 ? null : 'normal',
+    name: humans.length === 1 && index === 0 ? 'You' : player.name,
+    kind: humans.includes(index) ? 'human' : 'ai',
+    difficulty: humans.includes(index) ? null : 'normal',
   }));
-  store().startGame({ opponents: 2, difficulty: 'normal', seed: 1 });
+  store().startGame({ seats: toSeats(QUICK_START), seed: 1 });
   useGameStore.setState({ game: state });
 }
 
-beforeEach(() => store().quit());
+let items: Map<string, string>;
+beforeEach(() => {
+  items = fakeStorage();
+  useGameStore.setState(useGameStore.getInitialState(), true);
+});
+afterEach(() => vi.unstubAllGlobals());
 
-it('starts a game of one human against bots', () => {
-  expect(store().game).toBeNull();
-  store().startGame({ opponents: 3, difficulty: 'easy', seed: 9 });
+it('starts a game with the chosen seats and rules', () => {
+  expect(store()).toMatchObject({ game: null, screen: 'menu' });
+  const seats = toSeats(addSeat(QUICK_START));
+  store().startGame({ seats, rules: { winPercent: 70 }, seed: 9 });
+  expect(store().screen).toBe('game');
   expect(game().mapId).toBe('meridian-world');
-  expect(game().players).toHaveLength(4);
+  expect(game().players).toHaveLength(5);
+  expect(game().rules.winPercent).toBe(70);
   const human = game().players.filter((player) => player.kind === 'human');
   expect(human).toMatchObject([{ name: 'You', color: 'blue' }]);
-  expect(game().players.filter((player) => player.difficulty === 'easy')).toHaveLength(3);
-  store().quit();
-  expect(store().game).toBeNull();
+});
+
+describe('saving', () => {
+  const placing = () =>
+    position(3, { i01: [0, 1] }, { phase: 'reinforce', armiesToPlace: 3 });
+
+  it('saves after every action, by people and by bots', () => {
+    store().startGame({ seats: toSeats(QUICK_START), seed: 2 });
+    for (let move = 0; move < 30 && isBotTurn(game()); move++) store().playBotMove();
+    expect(readSave()).toMatchObject({ game: game(), log: store().log });
+    load(placing());
+    store().tap('i01');
+    expect(game().armiesToPlace).toBe(2);
+    expect(readSave()).toMatchObject({ game: game(), log: store().log });
+  });
+
+  it('picks up in the same place after the app is closed', () => {
+    load(position(3, { i01: [0, 30], i02: [1, 30], i05: [1, 1] }));
+    store().act({ type: 'attack', player: 0, from: 'i01', to: 'i02', dice: 3 });
+    const { game: before, log, savedAt } = store();
+
+    useGameStore.setState(useGameStore.getInitialState(), true);
+    items = fakeStorage(new Map(items));
+    store().restore();
+    expect(store()).toMatchObject({ game: before, log, savedAt, screen: 'menu' });
+    store().resume();
+    expect(store().screen).toBe('game');
+    expect(game()).toEqual(before);
+  });
+
+  it('keeps the game when you leave for the menu', () => {
+    load(placing());
+    const before = game();
+    store().show('menu');
+    expect(store().screen).toBe('menu');
+    store().resume();
+    expect(game()).toBe(before);
+  });
+
+  it('forgets a game that is over', () => {
+    load(position(3, { i05: [1, 9] }, { phase: 'attack', currentPlayer: 1 }));
+    game().players[0]!.alive = false;
+    store().skipBotTurn();
+    expect(game().phase).toBe('gameOver');
+    expect(readSave()).toBeNull();
+    store().show('menu');
+    expect(store().game).toBeNull();
+  });
+
+  it('says so when a save can’t be opened, and keeps it until a new game starts', () => {
+    load(placing());
+    store().tap('i01');
+    const [key] = items.keys();
+    useGameStore.setState(useGameStore.getInitialState(), true);
+    items.set(key!, 'nonsense');
+    store().restore();
+    expect(store()).toMatchObject({ game: null, saveProblem: true });
+    expect(items.get(key!)).toBe('nonsense');
+    store().startGame({ seats: toSeats(QUICK_START), seed: 1 });
+    expect(store().saveProblem).toBe(false);
+    expect(readSave()).toMatchObject({ game: game() });
+  });
+});
+
+describe('passing the phone', () => {
+  const endTurn = () => {
+    const player = game().currentPlayer;
+    store().act({ type: 'endPhase', player });
+    store().act({ type: 'endPhase', player });
+  };
+  const handoff = () => isHandoff(store());
+
+  it('waits for the next person, who has to say they are ready', () => {
+    load(position(3, { i01: [0, 3], i02: [1, 3] }), [0, 1]);
+    expect(handoff()).toBe(true);
+    store().ready();
+    expect(handoff()).toBe(false);
+    endTurn();
+    expect(game().currentPlayer).toBe(1);
+    expect(handoff()).toBe(true);
+
+    // Until then, a stray tap does nothing.
+    const before = game();
+    store().tap('i02');
+    store().act({ type: 'place', player: 1, territory: 'i02', count: 1 });
+    expect(game()).toBe(before);
+    store().ready();
+    store().tap('i02');
+    expect(game().territories.i02!.armies).toBe(4);
+  });
+
+  it('is not needed when only bots played in between', () => {
+    load(position(3, { i01: [0, 90], i02: [1, 3] }), [0, 1]);
+    store().ready();
+    game().players[1]!.alive = false;
+    endTurn();
+    expect(isBotTurn(game())).toBe(true);
+    expect(handoff()).toBe(false);
+    store().skipBotTurn();
+    expect(game().currentPlayer).toBe(0);
+    expect(handoff()).toBe(false);
+  });
+
+  it('is never needed with one person, while setting up, or once the game is over', () => {
+    load(position(3, { i01: [0, 3] }));
+    expect(handoff()).toBe(false);
+    load(position(3, { i01: [0, 3] }, { phase: 'setup', armiesToPlace: 1 }), [0, 1]);
+    expect(handoff()).toBe(false);
+    load(position(3, { i01: [0, 3] }, { phase: 'gameOver', winner: 0 }), [0, 1]);
+    expect(handoff()).toBe(false);
+  });
+
+  it('is needed again after resuming, because anyone may have picked up the phone', () => {
+    load(position(3, { i01: [0, 3] }), [0, 1]);
+    store().ready();
+    store().show('menu');
+    store().resume();
+    expect(handoff()).toBe(true);
+  });
 });
 
 describe('your turn', () => {
@@ -142,7 +269,7 @@ describe('bot turns', () => {
 it('plays whole games through the store', () => {
   // The human seat borrows a bot's judgement, but sends its moves like the screen does.
   for (let seed = 0; seed < 20; seed++) {
-    store().startGame({ opponents: 3, difficulty: 'normal', seed });
+    store().startGame({ seats: toSeats(QUICK_START), seed });
     while (game().phase !== 'gameOver') {
       if (isBotTurn(game())) {
         store().playBotMove();

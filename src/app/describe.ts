@@ -21,6 +21,12 @@ export function colorName(player: Player | undefined): string {
   return color.charAt(0).toUpperCase() + color.slice(1);
 }
 
+/** The name and the colour, for example "Ana (Blue)", or only "Blue" for a bot. */
+export function playerLabel(player: Player): string {
+  const color = colorName(player);
+  return player.name === color ? color : `${player.name} (${color})`;
+}
+
 /** For example "Coldbarrow, Blue, 5 armies". */
 export function territoryLabel(game: GameState, id: TerritoryId): string {
   const territory = game.territories[id];

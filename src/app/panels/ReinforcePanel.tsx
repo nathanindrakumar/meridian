@@ -16,9 +16,22 @@ export function ReinforcePanel({ game }: { game: GameState }) {
   const moves = legalActions(game);
   const canTrade = moves.some((move) => move.type === 'trade');
   const canUndo = moves.some((move) => move.type === 'undoPlacement');
-  const hand = game.players[player]?.cards ?? [];
+  const owner = game.players[player];
+  const hand = owner?.cards ?? [];
 
   if (showCards) return <CardsPanel game={game} onClose={() => setShowCards(false)} />;
+
+  // Manual setup: one army each, round the table, so there is nothing to press.
+  if (game.phase === 'setup') {
+    return (
+      <>
+        <h2 data-testid="phase">
+          {owner?.name}: {armies(owner?.setupArmies ?? 0)} to place
+        </h2>
+        <p>Tap your land to place one. Then it’s the next player’s turn.</p>
+      </>
+    );
+  }
 
   const place = (count: number) => {
     if (territory) act({ type: 'place', player, territory, count });
