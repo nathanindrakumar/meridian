@@ -3,6 +3,7 @@ import { humanIsPlaying, isBotTurn, useGameStore } from '../store';
 import { AttackPanel } from './AttackPanel';
 import { FortifyPanel } from './FortifyPanel';
 import { OccupyPanel } from './OccupyPanel';
+import { PhaseBar } from './PhaseBar';
 import { ReinforcePanel } from './ReinforcePanel';
 
 /** The bottom of the screen: whatever the player needs right now. */
@@ -27,23 +28,6 @@ export function Panel({ game }: { game: GameState }) {
           ))}
       </ul>
     </section>
-  );
-}
-
-function PhaseBar({ game }: { game: GameState }) {
-  const steps = [
-    { name: 'Reinforce', active: ['setup', 'reinforce'].includes(game.phase) },
-    { name: 'Attack', active: ['attack', 'occupy', 'spoils'].includes(game.phase) },
-    { name: 'Fortify', active: game.phase === 'fortify' },
-  ];
-  return (
-    <ol className="phases">
-      {steps.map(({ name, active }) => (
-        <li key={name} aria-current={active ? 'step' : undefined}>
-          {name}
-        </li>
-      ))}
-    </ol>
   );
 }
 

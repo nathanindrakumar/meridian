@@ -192,6 +192,17 @@ describe('your turn', () => {
     expect(store().selection.from).toBeNull();
   });
 
+  it('can go back to attacking after ending the phase by mistake', () => {
+    load(position(3, { i01: [0, 4], i03: [0, 1] }));
+    const before = game();
+    store().act({ type: 'endPhase', player: 0 });
+    store().tap('i01');
+    store().act({ type: 'returnToAttack', player: 0 });
+    expect(game()).toEqual(before);
+    expect(store().selection).toEqual({ from: null, to: null });
+    expect(readSave()).toMatchObject({ game: { phase: 'attack' } });
+  });
+
   it('clears the choice when the attacking territory is down to 1 army', () => {
     load(position(3, { i01: [0, 2], i02: [1, 30], i05: [1, 1] }));
     store().tap('i01');

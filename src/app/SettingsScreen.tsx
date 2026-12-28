@@ -28,7 +28,7 @@ export function SettingsScreen() {
         onChange={(showOdds) => change({ showOdds })}
       />
       <Toggle
-        label="Confirm before End phase"
+        label="Confirm before the next phase"
         hint="Ask first, in case you tap it by accident."
         value={confirmEndPhase}
         onChange={(confirmEndPhase) => change({ confirmEndPhase })}

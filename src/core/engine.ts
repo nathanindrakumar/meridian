@@ -61,6 +61,11 @@ export function applyAction(state: GameState, action: Action): ActionResult {
     case 'endPhase':
       endPhase(draft, events);
       break;
+    case 'returnToAttack':
+      // Moving armies ends the turn, so in this phase there is never a move to undo.
+      requirePhase(draft, 'fortify');
+      setPhase(draft, 'attack', events);
+      break;
   }
   return { state: draft, events };
 }

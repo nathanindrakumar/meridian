@@ -1,7 +1,10 @@
 # Meridian
 
 An offline strategy game of territory and conquest, played in the browser on iPhone.
-In development: see [docs/PLAN.md](docs/PLAN.md) for the full plan.
+**[Play it here](https://meridian.nathan-indrakumar.workers.dev)**, against bots or with
+friends on one phone. No data is collected.
+
+[docs/PLAN.md](docs/PLAN.md) has the full plan, including the iOS app that comes next.
 
 ## Commands
 
@@ -24,7 +27,7 @@ first visit the whole app is stored on the phone, so it also opens in airplane m
 game in progress is saved after every move, and stays on that phone only.
 
 Offline play works in a build (`npm run build`, then `npm run preview`) but not in
-`npm run dev`. The Home Screen icons are drawn from
+`npm run dev`. All the icons are drawn from
 [one SVG](tools/icons/icon.svg) by `node tools/icons/render.mjs`.
 
 ## Simulator

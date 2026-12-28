@@ -17,7 +17,11 @@ export function legalActions(state: GameState): LegalAction[] {
     case 'occupy':
       return occupations(state);
     case 'fortify':
-      return [...fortifications(state), ...endPhase(state)];
+      return [
+        ...fortifications(state),
+        ...endPhase(state),
+        { type: 'returnToAttack', player: state.currentPlayer },
+      ];
     case 'gameOver':
       return [];
   }

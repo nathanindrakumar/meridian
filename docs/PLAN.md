@@ -4,7 +4,7 @@
 
 ## Overview and goals
 
-Meridian (a working codename) is a clean, fast territory-conquest strategy game, played mainly against AI opponents, with pass-and-play for friends sharing one phone. Phase 1 builds it as a web app you play in Safari or from your Home Screen. Phase 2 turns it into an iOS app.
+Meridian is a clean, fast territory-conquest strategy game, played mainly against AI opponents, with pass-and-play for friends sharing one phone. Phase 1 builds it as a web app you play in Safari or from your Home Screen. Phase 2 turns it into an iOS app.
 
 Building for the web first means every Phase 1 milestone can be built, tested and played from your phone in Claude Code cloud sessions. You won’t need a Mac, the Apple Developer Program or TestFlight until Phase 2.
 
@@ -176,6 +176,7 @@ The game uses the classic rules below, with every number held in a `RuleSet` obj
 **Fortify**
 
 - One move per turn between two owned territories joined by a chain of owned territories. A "Classic fortify" setting limits this to adjacent territories.
+- Until armies move, the player can go back to attacking. Nothing is revealed between the two phases, so it gives no advantage.
 - The source must keep at least 1 army.
 
 **Elimination and victory**
@@ -268,14 +269,14 @@ Player colours come from the Okabe-Ito colourblind-safe set. Owned territories u
 - Army counts use `ui-rounded` (SF Pro Rounded in Safari), bold, with `font-variant-numeric: tabular-nums` so digits don’t shift.
 - Top bar: one chip per player in turn order (colour dot, territory count, card count), current player highlighted, plus a menu button.
 - The map fills the middle of the screen.
-- Bottom: a phase bar (Reinforce · Attack · Fortify) above a context panel holding that phase's controls and a large End Phase button.
+- Bottom: a phase bar (Reinforce · Attack · Fortify · End turn) above a context panel holding that phase's controls. The next step in the bar is the button that ends the phase. It is up there, away from Blitz and Move in, so that quick taps while attacking can't end the phase.
 - On desktop and iPad, the phone layout sits centred, at most 480 px wide.
 
 **Interactions**
 
 - Reinforce: tap your territory to add 1 army. Long-press opens a stepper with +5 and All. An Undo button reverts placements. The Cards button pulses when a trade is possible and turns solid when it is mandatory.
 - Attack: tap your territory (2+ armies). Valid targets highlight and everything else dims. Tap a target and the panel shows both army counts, the win probability for a blitz, a dice-count picker, and Roll and Blitz buttons. After a conquest, a slider (defaulting to the maximum) sets how many armies move in.
-- Fortify: tap the source, and reachable territories highlight. Tap the destination, set the slider and confirm, which ends the turn.
+- Fortify: tap the source, and reachable territories highlight. Tap the destination, set the slider and confirm, which ends the turn. Until then, tapping Attack in the phase bar goes back to attacking.
 - Tapping the sea clears the selection.
 
 **Phone web details**
@@ -387,7 +388,7 @@ Sources: [WebKit storage policy](https://webkit.org/?p=14403), [Ionic on the 7-d
 | --- | --- | --- |
 | AI speed | Normal, Fast, Instant | Normal |
 | Battle odds in attack panel | On, Off | On |
-| Confirm before End Phase | On, Off | Off |
+| Confirm before the next phase | On, Off | Off |
 | Appearance | System, Light, Dark | System |
 
 ## Testing strategy
@@ -619,7 +620,8 @@ section before starting any task.
 Decided: the repo is public for now, which also keeps macOS builds free in Phase 2. Everything in it is visible to anyone, including `docs/PLAN.md` and `CLAUDE.md`. The decisions below can wait until the milestone named.
 
 - [ ] Map theme: an archipelago, one supercontinent, or something else. Needed by M4.
-- [ ] Final app name, checked for App Store availability and existing trademarks, and whether to buy a matching domain. Needed by M8.
+- [x] Final app name: Meridian. The live address is https://meridian.nathan-indrakumar.workers.dev, with no custom domain for now.
+- [ ] Check the name again before the App Store listing: several games on Steam and some registered trademarks use the word "Meridian". Needed by M11.
 - [ ] Phase 2 route: wrap with Capacitor or rebuild in SwiftUI. Needed at M9.
 - [ ] Is a Mac available for Phase 2? If not, the options are a second-hand Mac mini or GitHub Actions macOS runners. Needed at M9.
 - [ ] iOS pricing: free, or a single upfront price. The web version stays free, and ads and in-app purchases are ruled out. Needed by M11.

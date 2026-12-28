@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   expectNoScrolling,
+  nextStep,
   openMenu,
   phase,
   playTurn,
@@ -41,7 +42,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
     // Reinforce: one tap places one army, Undo takes it back, All places the rest.
     await expect(phase(page)).toHaveText(/Reinforce/);
-    const end = page.getByRole('button', { name: 'End phase' });
+    const end = nextStep(page);
     await expect(end).toBeDisabled();
     const before = (await source.getAttribute('aria-label')) ?? '';
     await source.tap();
@@ -104,12 +105,12 @@ test('six players fit on the screen in dark mode', async ({ page }, testInfo) =>
     if ((await waitForMe(page)) === 'over') break;
     await territories(page, 'Blue').first().tap();
     await page.getByRole('button', { name: /^All/ }).tap();
-    await page.getByRole('button', { name: 'End phase' }).tap();
+    await nextStep(page).tap();
     if (turn === 3) break;
     await expect(phase(page)).toHaveText('Attack');
-    await page.getByRole('button', { name: 'End phase' }).tap();
+    await nextStep(page).tap();
     await expect(phase(page)).toHaveText('Fortify');
-    await page.getByRole('button', { name: 'End phase' }).tap();
+    await nextStep(page).tap();
   }
   await screenshot(page, testInfo, 'six-players-dark');
   await expectNoScrolling(page);
@@ -228,7 +229,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await page.getByRole('button', { name: /^Winterdeep/ }).tap();
     await expect(page.locator('.shake')).toHaveCount(0);
     await page.getByRole('button', { name: /^All/ }).tap();
-    await page.getByRole('button', { name: 'End phase' }).tap();
+    await nextStep(page).tap();
     await page.getByRole('button', { name: /^Winterdeep/ }).tap();
     await page.getByRole('button', { name: /^Fennimoor/ }).tap();
     await page.getByRole('button', { name: 'Roll' }).tap();
@@ -261,7 +262,7 @@ for (const { name, height, rem } of [
     await page.getByRole('button', { name: /^Winterdeep/ }).tap();
     await page.getByRole('button', { name: /^All/ }).tap();
     await expectNoScrolling(page);
-    await page.getByRole('button', { name: 'End phase' }).tap();
+    await nextStep(page).tap();
     await page.getByRole('button', { name: /^Winterdeep/ }).tap();
     await page.getByRole('button', { name: /^Fennimoor/ }).tap();
     await screenshot(page, testInfo, `small-${rem}`);
@@ -278,7 +279,7 @@ test('tapping the sea clears the choice', async ({ page }) => {
   await waitForMe(page);
   await territories(page, 'Blue').first().tap();
   await page.getByRole('button', { name: /^All/ }).tap();
-  await page.getByRole('button', { name: 'End phase' }).tap();
+  await nextStep(page).tap();
   await territories(page, 'Blue').first().tap();
   await page.locator('svg.map').tap({ position: { x: 3, y: 3 } });
   await expect(page.locator('[aria-pressed="true"]')).toHaveCount(0);

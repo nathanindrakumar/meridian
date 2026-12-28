@@ -24,7 +24,7 @@ import { clearSave, readSave, writeSave } from './save';
 import { NOTHING, tapTerritory, type Selection } from './taps';
 
 /** Which screen is showing. */
-export type Screen = 'menu' | 'newGame' | 'settings' | 'game';
+export type Screen = 'menu' | 'newGame' | 'howToPlay' | 'settings' | 'game';
 
 export interface NewGame {
   seats: Seat[];

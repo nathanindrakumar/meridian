@@ -200,7 +200,13 @@ select {
   text-decoration: underline;
 }
 
-/* New game and Settings -------------------------------------------------- */
+.menu > small {
+  margin-top: 8px;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+/* New game, How to play and Settings ------------------------------------- */
 
 .screen {
   box-sizing: border-box;
@@ -340,6 +346,47 @@ select {
   display: block;
   font-size: 0.8125rem;
   color: var(--text-muted);
+}
+
+/* How to play is for reading, so its text is larger and darker than a hint. */
+.guide :is(p, li) {
+  font-size: 1rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+/* The page is long, so keep the way back in sight. */
+.guide .screen-header {
+  position: sticky;
+  top: var(--top-edge);
+  margin: -8px -16px 0;
+  padding: 8px 16px;
+  background: var(--background);
+}
+
+.guide :is(h2, h2:first-of-type) {
+  margin-top: 18px;
+  font-size: 1.125rem;
+  color: var(--text);
+}
+
+.guide :is(ol, ul) {
+  margin: 0;
+  padding-left: 1.4em;
+  display: grid;
+  gap: 8px;
+}
+
+.guide section {
+  display: grid;
+  gap: 8px;
+}
+
+/* Whoever reads this in the Home Screen app has installed it already. */
+@media (display-mode: standalone) {
+  .guide .install {
+    display: none;
+  }
 }
 
 /* One button with several parts. The radio buttons inside are there but invisible. */
@@ -907,16 +954,40 @@ dialog .buttons button {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: min(0.8125rem, 4.5vw);
+  font-size: min(0.8125rem, 3.7vw);
   text-align: center;
   color: var(--text-muted);
 }
 
+/* Each step is tall enough to tap, even while it isn't a button. */
 .phases li {
   flex: 1;
-  padding: 4px 0;
+  box-sizing: border-box;
+  height: 44px;
+  display: grid;
+  align-items: center;
   border-bottom: 3px solid var(--button);
+  white-space: nowrap;
   transition: border-color 0.3s;
+}
+
+.phases li:has(button:enabled) {
+  border-bottom: 0;
+}
+
+.phases button {
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  font-weight: 600;
+}
+
+/* Until it can be used, the button for the next step looks like the other steps. */
+.phases button:disabled {
+  background: none;
+  color: inherit;
+  font-weight: inherit;
+  opacity: 1;
 }
 
 .phases li[aria-current] {

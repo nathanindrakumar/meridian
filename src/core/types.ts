@@ -234,7 +234,9 @@ export type Action =
       to: TerritoryId;
       count: number;
     }
-  | { type: 'endPhase'; player: number };
+  | { type: 'endPhase'; player: number }
+  /** Goes back from fortify to attack. Nothing has happened in between. */
+  | { type: 'returnToAttack'; player: number };
 
 interface CountRange {
   minCount: number;

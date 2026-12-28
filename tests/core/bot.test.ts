@@ -73,6 +73,12 @@ describe('whole games', () => {
     },
   );
 
+  it('never goes back from fortify to attack, which could go on for ever', () => {
+    const state = position(3, { i01: [0, 9], i03: [0, 1] }, { phase: 'fortify' });
+    const types = new Set(easyChoices(state).map((action) => action.type));
+    expect([...types].sort()).toEqual(['endPhase', 'fortify']);
+  });
+
   it('makes the same choice every time, and leaves the state alone', () => {
     const state = withBots(position(3, { i01: [0, 9], i02: [1, 4] }), 'easy');
     const before = JSON.stringify(state);

@@ -3,7 +3,6 @@ import type { GameState, TerritoryId } from '../../core';
 import { territoryName } from '../describe';
 import { useGameStore } from '../store';
 import { CountSlider } from './CountSlider';
-import { EndPhase } from './EndPhase';
 
 /** One move between the player's own territories, which ends the turn. */
 export function FortifyPanel({ game }: { game: GameState }) {
@@ -20,9 +19,6 @@ export function FortifyPanel({ game }: { game: GameState }) {
           ? `Pick where to move armies from ${territoryName(game, from)}.`
           : 'Move armies once, or end your turn.'}
       </p>
-      <div className="buttons">
-        <EndPhase game={game} />
-      </div>
     </>
   );
 }
@@ -51,7 +47,6 @@ function FortifyMove({ game, from, to }: MoveProps) {
         >
           Move {count}, end turn
         </button>
-        <EndPhase game={game} quiet />
       </div>
     </>
   );

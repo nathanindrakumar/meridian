@@ -20,6 +20,7 @@ describe('legalActions agrees with applyAction', () => {
     yield { type: 'endPhase', player };
     yield { type: 'endPhase', player: (player + 1) % state.players.length };
     yield { type: 'undoPlacement', player };
+    yield { type: 'returnToAttack', player };
     for (let count = 0; count <= 12; count++) yield { type: 'occupy', player, count };
     for (const from of ids) {
       for (const count of counts) yield { type: 'place', player, territory: from, count };

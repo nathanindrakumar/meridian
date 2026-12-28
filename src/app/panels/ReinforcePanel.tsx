@@ -3,7 +3,6 @@ import { legalActions, type GameState } from '../../core';
 import { armies, territoryName } from '../describe';
 import { useGameStore } from '../store';
 import { CardsPanel } from './CardsPanel';
-import { EndPhase } from './EndPhase';
 
 /** Placing armies. A tap on the map places one, and the buttons place more. */
 export function ReinforcePanel({ game }: { game: GameState }) {
@@ -41,7 +40,7 @@ export function ReinforcePanel({ game }: { game: GameState }) {
   const mustTrade = left === 0 && !moves.some((move) => move.type === 'endPhase');
   let hint = 'Tap your land to place them, one at a time.';
   if (mustTrade) hint = 'You hold too many cards. Trade a set to carry on.';
-  else if (left === 0) hint = 'All armies placed.';
+  else if (left === 0) hint = 'All armies placed. Tap Attack to go on.';
   else if (territory) hint = `Add more to ${territoryName(game, territory)}:`;
 
   return (
@@ -71,7 +70,6 @@ export function ReinforcePanel({ game }: { game: GameState }) {
         >
           Cards {hand.length}
         </button>
-        <EndPhase game={game} />
       </div>
     </>
   );
