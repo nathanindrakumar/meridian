@@ -150,6 +150,22 @@ def even_out(lands, evenness, sizes):
     return coverage_clean([make_valid(each, method="structure") for each in lands])
 
 
+def keep_shapes(before, after, territories):
+    """Puts islands with a `scale` back in their own shape, that many times as large.
+
+    even_out() bends the land as it stretches it. That hardly shows on a continent, but it
+    turns Great Britain into a bean.
+    """
+    lands = list(after)
+    for index, territory in enumerate(territories):
+        if "scale" in territory:
+            island, scale = before[index], territory["scale"]
+            (x, y), (old_x, old_y) = (each.centroid.coords[0] for each in (after[index], island))
+            moved = affinity.translate(island, x - old_x, y - old_y)
+            lands[index] = affinity.scale(moved, scale, scale, origin=(x, y))
+    return lands
+
+
 def adjust(lands, territories):
     """Moves or grows the territories whose settings ask for it, before anything else."""
     lands = list(lands)
@@ -197,20 +213,25 @@ def join_up(lands, pairs):
     Real ones can meet almost in a point, as Afghanistan and China do. Then nobody could
     tell from the map whether you can attack across it. This puts a small disc of land
     where the two are closest, and gives each of them half. It also keeps the territories
-    on either side of that border apart.
+    on either side of that border apart. A pair can also say how large the disc should be.
     """
-    for a, b in pairs:
+    for a, b, *size in pairs:
+        radius = size[0] if size else JOIN
         (ax, ay), (bx, by) = (point.coords[0] for point in nearest_points(lands[a], lands[b]))
         middle = np.array([(ax + bx) / 2, (ay + by) / 2])
         shared = lands[a].buffer(1e-6).intersection(lands[b].buffer(1e-6))
         if not shared.is_empty:
             middle = np.array(shared.centroid.coords[0])
-        disc = Point(middle).buffer(JOIN)
+            if shared.distance(Point(middle)) > radius:
+                # The border is in pieces, and this is between them. Go for the longest.
+                longest = max(get_parts(shared), key=lambda piece: piece.area)
+                middle = np.array(longest.centroid.coords[0])
+        disc = Point(middle).buffer(radius)
         # The new border runs straight through the disc, across the line between the
         # parts of the two territories that are near it.
-        near = [each.intersection(Point(middle).buffer(3 * JOIN)) for each in (lands[a], lands[b])]
+        near = [each.intersection(Point(middle).buffer(3 * radius)) for each in (lands[a], lands[b])]
         ahead = np.subtract(near[1].centroid.coords[0], near[0].centroid.coords[0])
-        ahead *= 2 * JOIN / np.hypot(*ahead)
+        ahead *= 2 * radius / np.hypot(*ahead)
         side = np.array([-ahead[1], ahead[0]])
         half = Polygon([middle - side, middle + side, middle + side + ahead, middle - side + ahead])
         lands = [each.difference(disc) for each in lands]
@@ -219,21 +240,22 @@ def join_up(lands, pairs):
     return coverage_clean(lands)
 
 
-def smooth(lands):
+def smooth(lands, detail=DETAIL):
     """Simplifies and rounds the coastlines, and drops islands too small to see.
 
     Returns the islands of every territory, the largest first.
     """
-    lands = coverage_simplify(lands, np.sqrt(DETAIL))
+    lands = coverage_simplify(lands, np.sqrt(detail))
     parts, owners = [], []
     for owner, each in enumerate(lands):
         pieces = sorted(get_parts(each), key=lambda piece: -piece.area)
         for index, piece in enumerate(pieces):
-            if index == 0 or piece.area > SMALLEST_ISLAND:
+            if index == 0 or piece.area > SMALLEST_ISLAND * detail / DETAIL:
                 parts.append(Polygon(piece.exterior))
                 owners.append(owner)
     # Rounding adds points that hardly show, so take most of them out again.
-    smoothed = coverage_simplify(soften(parts, lambda edge: round_corners(edge, 1)), 0.001)
+    rounded = soften(parts, lambda edge: round_corners(edge, 1))
+    smoothed = coverage_simplify(rounded, 0.001 * np.sqrt(detail / DETAIL))
     return [
         [part for part, owner in zip(smoothed, owners, strict=True) if owner == index]
         for index in range(len(lands))
@@ -296,11 +318,12 @@ def owners_of(islands, size):
     return squares
 
 
-def hidden(points, width, other, other_width, owners, ends):
+def hidden(points, width, other, other_width, owners, ends, needed=ROUTE_SHOWN):
     """How badly a sea route would show, for a label at each of `points`.
 
     The route goes to the label at `other`. It lies under all land, badges and names, and it
-    shouldn't seem to pass through a territory that isn't one of its two `ends`.
+    shouldn't seem to pass through a territory that isn't one of its two `ends`. `needed` is
+    how much of it should be in view.
     """
     steps = np.arange(0.5, 80) / 80
     x = points[:, 0:1] + (other[0] - points[:, 0:1]) * steps
@@ -314,7 +337,7 @@ def hidden(points, width, other, other_width, owners, ends):
         shows &= (x - px) ** 2 + (y - py + mapfile.BADGE_UP) ** 2 > mapfile.BADGE**2
         shows &= (np.abs(x - px) > name / 2) | (np.abs(y - py - NAME_DOWN) > NAME_HEIGHT / 2)
     length = np.hypot(points[:, 0] - other[0], points[:, 1] - other[1])
-    too_little = np.maximum(ROUTE_SHOWN - shows.mean(axis=1) * length, 0)
+    too_little = np.maximum(needed - shows.mean(axis=1) * length, 0)
     return too_little + crosses.mean(axis=1) * length
 
 
@@ -330,9 +353,11 @@ def place_labels(islands, names, fixed, size, routes=()):
     owners = owners_of(islands, size)
     across_from = [[] for _ in names]
     for a, b in routes:
-        if MultiPolygon(islands[a]).distance(MultiPolygon(islands[b])) < NEARBY:
-            across_from[a].append(b)
-            across_from[b].append(a)
+        strait = MultiPolygon(islands[a]).distance(MultiPolygon(islands[b]))
+        if strait < NEARBY:
+            needed = 0 if strait < mapfile.NARROW_STRAIT else ROUTE_SHOWN
+            across_from[a].append((b, needed))
+            across_from[b].append((a, needed))
     spots, scores = [], []
     for index, parts in enumerate(islands):
         home = parts[0]
@@ -373,10 +398,10 @@ def place_labels(islands, names, fixed, size, routes=()):
             for index in rng.permutation(len(spots)):
                 rest = np.arange(len(chosen)) != index
                 clash = crowding(spots[index], widths[index], chosen[rest], widths[rest])
-                for end in across_from[index]:
-                    clash += hidden(
-                        spots[index], widths[index], chosen[end], widths[end], owners, (index, end)
-                    )
+                for end, needed in across_from[index]:
+                    ends = (index, end)
+                    label = (chosen[end], widths[end])
+                    clash += hidden(spots[index], widths[index], *label, owners, ends, needed)
                 cost = np.round(scores[index] + 6 * clash, 9)
                 chosen[index] = spots[index][np.argmin(cost)]
                 total += cost.min()
@@ -405,9 +430,11 @@ def generate(settings):
     lands = fit(reshape(land.load(settings), project), view["box"])
     lands = adjust(lands, territories)
     sizes = np.array([territory.get("size", 1) for territory in territories])
-    lands = fit(even_out(lands, view["evenness"], sizes), view["box"])
+    lands = keep_shapes(lands, even_out(lands, view["evenness"], sizes), territories)
+    lands = fit(lands, view["box"])
     lands = move_apart(widen(lands, territories), pairs_in(view, "apart", names))
-    islands = smooth(join_up(lands, pairs_in(view, "touch", names)))
+    lands = join_up(lands, pairs_in(view, "touch", names))
+    islands = smooth(lands, view.get("coast", DETAIL))
     fixed = [(f"{c['name']} +{c['bonus']}", c["label"]) for c in settings["continents"]]
     routes = pairs_in(settings, "sea_routes", names)
     size = mapfile.size_of(settings["aspect_ratio"], settings.get("grid_width", mapfile.GRID))

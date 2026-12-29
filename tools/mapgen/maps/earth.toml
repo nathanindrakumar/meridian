@@ -7,8 +7,8 @@ name = "Earth"
 description = "Six continents, all the way round."
 kind = "realistic"
 version = 1
-aspect_ratio = 1.52
-grid_width = 450  # Half as wide again as the other maps, so x runs from 0 to 1.5 below.
+aspect_ratio = 1.65
+grid_width = 600  # Twice as wide as the other maps, so x runs from 0 to 2 below.
 wraps = true  # The left edge of the map meets the right one.
 
 # Links across water, drawn as dashed lines.
@@ -33,9 +33,9 @@ sea_routes = [
 ]
 
 [view]
-# An ordinary flat world map: Mercator's projection. The box makes it 6% taller, which hardly
-# shows and gives the badges room. `evenness` and `size` make crowded places larger.
-box = [0.01, 0.06, 1.49, 0.955]
+# An ordinary flat world map: Mercator's projection. `evenness`, `size` and `scale` make
+# crowded places a little larger, so that badges fit. Any more, and it looks wrong.
+box = [0.01, 0.06, 1.99, 1.14]
 # Far from the rest of their countries: Svalbard, the Azores, Madeira, the Canaries, the
 # Balearics, the Galapagos and Hawaii.
 leave_out = ["NO-21", "PT-20", "PT-30", "ES-TF", "ES-GC", "ES-PM", "EC-W", "US-HI"]
@@ -44,12 +44,12 @@ touch = [
   ["Alaska", "Rockies"],
   ["Mesoamerica", "Orinoco"],
   ["Andes", "Bahia"],
-  ["Scandinavia", "Rhine"],
+  ["Scandinavia", "Rhine", 0.024],
   ["Rhine", "Volga"],
   ["Danube", "Anatolia"],
   ["Anatolia", "Arabia"],
   ["Nile", "Arabia"],
-  ["Persia", "Gobi"],
+  ["Persia", "Gobi", 0.022],
   ["Gobi", "Ganges"],
   ["Amur", "Yangtze"],
   ["Mekong", "Sunda"],
@@ -58,46 +58,46 @@ touch = [
 ]
 seam = -168.9
 detail = 0.25
-evenness = 0.3
+evenness = 0.08
+coast = 0.000015
 # Straits that would be too narrow to see. The first of each pair makes room.
 apart = [
-  ["Rhine", "British Isles", 0.035],
-  ["Danube", "Iberia"],
-  ["Arabia", "Horn"],
-  ["Arabia", "Persia", 0.05],
-  ["Sahara", "Iberia", 0.035],
-  ["Danube", "Scandinavia"],
-  ["Arabia", "Ganges"],
-  ["St Lawrence", "Yukon"],
-  ["Anatolia", "Nile", 0.03],
+  ["Arabia", "Horn", 0.017],
+  ["Anatolia", "Nile", 0.022],
+  ["Danube", "Sahara", 0.017],
+  ["Yukon", "St Lawrence", 0.017],
+  ["Mesoamerica", "Appalachia", 0.017],
+  ["Volga", "Persia", 0.017],
+  ["Chukotka", "Japan", 0.017],
+  ["Steppe", "Ganges", 0.017],
 ]
 
 [[continents]]
 id = "north-america"
 name = "North America"
 bonus = 5
-label = [0.165, 0.07]
+label = [0.22, 0.09]
 territories = [
   { name = "Alaska", land = ["US-AK"] },
   { name = "Yukon", land = ["CA-YT", "CA-NT", "CA-NU"] },
-  { name = "Greenland", size = 0.8, land = ["GRL"] },
+  { name = "Greenland", land = ["GRL"] },
   { name = "St Lawrence", widen = 0.004, land = ["CAN"] },
   { name = "Rockies", land = ["CA-BC", "CA-AB", "US-WA", "US-OR", "US-CA", "US-NV", "US-ID", "US-UT", "US-AZ", "US-NM", "US-CO", "US-WY", "US-MT"] },
-  { name = "Prairies", size = 1.3, land = ["CA-SK", "CA-MB", "US-ND", "US-SD", "US-NE", "US-KS", "US-OK", "US-TX", "US-MN", "US-IA", "US-MO", "US-AR", "US-LA", "US-WI", "US-IL"] },
-  { name = "Appalachia", size = 1.15, land = ["US-MI", "US-IN", "US-OH", "US-KY", "US-TN", "US-MS", "US-AL", "US-GA", "US-FL", "US-SC", "US-NC", "US-VA", "US-WV", "US-MD", "US-DE", "US-DC", "US-PA", "US-NJ", "US-NY", "US-CT", "US-RI", "US-MA", "US-VT", "US-NH", "US-ME"] },
-  { name = "Mesoamerica", size = 1.6, land = ["MEX", "GTM", "BLZ", "HND", "SLV", "NIC", "CRI", "PAN", "CUB"] },
+  { name = "Prairies", land = ["CA-SK", "CA-MB", "US-ND", "US-SD", "US-NE", "US-KS", "US-OK", "US-TX", "US-MN", "US-IA", "US-MO", "US-AR", "US-LA", "US-WI", "US-IL"] },
+  { name = "Appalachia", land = ["US-MI", "US-IN", "US-OH", "US-KY", "US-TN", "US-MS", "US-AL", "US-GA", "US-FL", "US-SC", "US-NC", "US-VA", "US-WV", "US-MD", "US-DE", "US-DC", "US-PA", "US-NJ", "US-NY", "US-CT", "US-RI", "US-MA", "US-VT", "US-NH", "US-ME"] },
+  { name = "Mesoamerica", land = ["MEX", "GTM", "BLZ", "HND", "SLV", "NIC", "CRI", "PAN", "CUB"] },
 ]
 
 [[continents]]
 id = "south-america"
 name = "South America"
 bonus = 3
-label = [0.165, 0.7]
+label = [0.24, 0.88]
 territories = [
-  { name = "Orinoco", size = 1.4, land = ["COL", "VEN", "GUY", "SUR", "GUF"] },
-  { name = "Andes", size = 1.9, land = ["ECU", "PER", "BOL"] },
-  { name = "Amazon", size = 1.4, land = ["BR-AM", "BR-AC", "BR-RO", "BR-RR", "BR-PA", "BR-AP", "BR-MT", "BR-TO", "BR-MA"] },
-  { name = "Bahia", size = 1.4, land = ["BRA"] },
+  { name = "Orinoco", land = ["COL", "VEN", "GUY", "SUR", "GUF"] },
+  { name = "Andes", size = 1.3, land = ["ECU", "PER", "BOL"] },
+  { name = "Amazon", land = ["BR-AM", "BR-AC", "BR-RO", "BR-RR", "BR-PA", "BR-AP", "BR-MT", "BR-TO", "BR-MA"] },
+  { name = "Bahia", land = ["BRA"] },
   { name = "Patagonia", land = ["ARG", "CHL", "URY", "PRY"] },
 ]
 
@@ -105,13 +105,13 @@ territories = [
 id = "europe"
 name = "Europe"
 bonus = 4
-label = [0.8, 0.085]
+label = [1.05, 0.1]
 territories = [
-  { name = "British Isles", size = 2.5, land = ["GBR", "IRL"] },
-  { name = "Scandinavia", size = 1.3, land = ["NOR", "SWE", "FIN", "DNK", "ISL", "EST", "LVA", "LTU"] },
-  { name = "Iberia", size = 2, land = ["ESP", "PRT"] },
-  { name = "Rhine", size = 2.2, land = ["FRA", "BEL", "NLD", "LUX", "DEU", "CHE", "AUT", "CZE", "POL"] },
-  { name = "Danube", size = 2.4, land = ["ITA", "SVK", "HUN", "SVN", "HRV", "BIH", "SRB", "KOS", "MNE", "MKD", "ALB", "GRC", "BGR", "ROU", "MDA", "UKR", "UA-43", "UA-40"] },
+  { name = "British Isles", scale = 1.35, move = [-0.012, -0.008], land = ["GBR", "IRL"] },
+  { name = "Scandinavia", land = ["NOR", "SWE", "FIN", "DNK", "ISL", "EST", "LVA", "LTU"] },
+  { name = "Iberia", land = ["ESP", "PRT"] },
+  { name = "Rhine", land = ["FRA", "BEL", "NLD", "LUX", "DEU", "CHE", "AUT", "CZE", "POL"] },
+  { name = "Danube", size = 1.1, land = ["ITA", "SVK", "HUN", "SVN", "HRV", "BIH", "SRB", "KOS", "MNE", "MKD", "ALB", "GRC", "BGR", "ROU", "MDA", "UKR", "UA-43", "UA-40"] },
   { name = "Volga", land = ["RUS:Northwestern", "RUS:Central", "RUS:Volga", "BLR"] },
 ]
 
@@ -119,45 +119,45 @@ territories = [
 id = "africa"
 name = "Africa"
 bonus = 4
-label = [0.665, 0.83]
+label = [0.88, 0.95]
 territories = [
   { name = "Sahara", land = ["MAR", "SAH", "DZA", "TUN", "LBY", "MRT", "MLI", "NER"] },
-  { name = "Nile", size = 1.7, land = ["EGY", "SDN", "TCD"] },
-  { name = "Guinea", size = 1.6, land = ["SEN", "GMB", "GNB", "GIN", "SLE", "LBR", "CIV", "GHA", "TGO", "BEN", "NGA", "BFA", "CMR"] },
+  { name = "Nile", land = ["EGY", "SDN", "TCD"] },
+  { name = "Guinea", size = 1.2, land = ["SEN", "GMB", "GNB", "GIN", "SLE", "LBR", "CIV", "GHA", "TGO", "BEN", "NGA", "BFA", "CMR"] },
   { name = "Horn", land = ["ETH", "ERI", "DJI", "SOM", "SOL", "KEN", "UGA", "SDS", "TZA"] },
   { name = "Congo", land = ["CAF", "GAB", "GNQ", "COG", "COD", "RWA", "BDI", "AGO"] },
   { name = "Kalahari", land = ["NAM", "BWA", "ZAF", "LSO", "SWZ", "ZWE", "ZMB", "MOZ", "MWI"] },
-  { name = "Madagascar", size = 2.3, land = ["MDG"] },
+  { name = "Madagascar", scale = 1.1, move = [0.01, 0], land = ["MDG"] },
 ]
 
 [[continents]]
 id = "asia"
 name = "Asia"
 bonus = 8
-label = [1.3, 0.09]
+label = [1.7, 0.1]
 territories = [
-  { name = "Siberia", size = 0.9, land = ["RUS"] },
-  { name = "Chukotka", size = 0.9, land = ["RU-SA", "RU-CHU", "RU-KAM", "RU-MAG", "RU-KHA", "RU-SAK"] },
+  { name = "Siberia", land = ["RUS"] },
+  { name = "Chukotka", land = ["RU-SA", "RU-CHU", "RU-KAM", "RU-MAG", "RU-KHA", "RU-SAK"] },
   { name = "Steppe", land = ["KAZ", "UZB", "KGZ", "TJK", "TKM"] },
-  { name = "Gobi", size = 1.15, land = ["MNG", "CN-NM", "CN-GS", "CN-NX", "CN-XJ"] },
-  { name = "Amur", size = 1.6, land = ["CN-HL", "CN-JL", "CN-LN", "PRK", "KOR", "RU-PRI", "RU-AMU", "RU-YEV"] },
-  { name = "Japan", size = 3, land = ["JPN"] },
-  { name = "Anatolia", size = 1.8, land = ["TUR", "SYR", "IRQ", "GEO", "ARM", "AZE"] },
-  { name = "Persia", size = 2, land = ["IRN", "AFG"] },
+  { name = "Gobi", land = ["MNG", "CN-NM", "CN-GS", "CN-NX", "CN-XJ"] },
+  { name = "Amur", size = 1.3, land = ["CN-HL", "CN-JL", "CN-LN", "PRK", "KOR", "RU-PRI", "RU-AMU", "RU-YEV"] },
+  { name = "Japan", scale = 1.25, move = [0.018, 0], land = ["JPN"] },
+  { name = "Anatolia", land = ["TUR", "SYR", "IRQ", "GEO", "ARM", "AZE"] },
+  { name = "Persia", size = 1.2, land = ["IRN", "AFG"] },
   { name = "Yangtze", land = ["CHN"] },
-  { name = "Arabia", size = 1.9, land = ["SAU", "ISR", "PSX", "JOR", "LBN", "YEM", "OMN", "ARE", "QAT", "KWT"] },
+  { name = "Arabia", size = 1.1, land = ["SAU", "ISR", "PSX", "JOR", "LBN", "YEM", "OMN", "ARE", "QAT", "KWT"] },
   { name = "Ganges", land = ["IND", "PAK", "BGD", "NPL", "BTN", "LKA", "KAS"] },
-  { name = "Mekong", size = 1.8, land = ["MMR", "THA", "LAO", "KHM", "VNM"] },
+  { name = "Mekong", land = ["MMR", "THA", "LAO", "KHM", "VNM"] },
 ]
 
 [[continents]]
 id = "oceania"
 name = "Oceania"
 bonus = 2
-label = [1.22, 0.935]
+label = [1.62, 1.1]
 territories = [
-  { name = "Sunda", size = 1.4, land = ["IDN", "MYS", "BRN", "SGP", "PHL", "TLS"] },
-  { name = "Papua", size = 1.8, land = ["PNG", "ID-PA", "ID-PB"] },
+  { name = "Sunda", land = ["IDN", "MYS", "BRN", "SGP", "PHL", "TLS"] },
+  { name = "Papua", land = ["PNG", "ID-PA", "ID-PB"] },
   { name = "Outback", land = ["AU-WA", "AU-NT", "AU-SA"] },
   { name = "Tasman", land = ["AUS", "NZL"] },
 ]

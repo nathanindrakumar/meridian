@@ -30,6 +30,7 @@ BADGE_ROOM = 0.035  # From there to anyone else's land. Any less, and the badge 
 NAME_DOWN = 12 / 300  # From the label point down to the middle of the name.
 NAME_HEIGHT = 7 / 300
 SHORTEST_ROUTE = 8 / 300  # A dash and a gap. If less of a sea route shows, you can miss it.
+NARROW_STRAIT = 2.5 / 300  # Land this close seems to touch, so it needs no visible route.
 TINY = 1e-6
 
 DECIMALS = 4
@@ -88,9 +89,11 @@ def build(settings, shapes, labels=None):
     aspect = settings["aspect_ratio"]
     grid_width = settings.get("grid_width", GRID)
     width, height = size_of(aspect, grid_width)
+    # Points are between 0 and 1, so on a wider map the same step covers more ground.
+    decimals = DECIMALS + (grid_width > GRID)
 
     def to_json_point(x, y):
-        return [round(x / width, DECIMALS), round(y / height, DECIMALS)]
+        return [round(x / width, decimals), round(y / height, decimals)]
 
     def outline(polygon):
         return [to_json_point(*point) for point in polygon.exterior.coords[:-1]]
@@ -302,7 +305,8 @@ def check(world):
             for other, shape in shapes.items():
                 if other not in (a, b) and line.intersects(shape):
                     raise MapError(f"The sea route from {a} to {b} crosses {other}")
-        if seen(world, a, b) < SHORTEST_ROUTE:
+        is_narrow = shapes[a].distance(shapes[b]) < NARROW_STRAIT
+        if not is_narrow and seen(world, a, b) < SHORTEST_ROUTE:
             raise MapError(f"The sea route from {a} to {b} is hard to see")
 
 

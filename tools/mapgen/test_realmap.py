@@ -2,7 +2,7 @@
 
 import numpy as np
 import pytest
-from shapely import coverage_is_valid
+from shapely import coverage_is_valid, union_all
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 
 import land
@@ -189,6 +189,19 @@ def test_islands_can_move_and_grow_but_not_onto_the_mainland():
     assert grown[1].distance(mainland) == pytest.approx(realmap.STRAIT, rel=0.01)
 
 
+def test_an_island_can_keep_its_shape():
+    mainland, island = lands(box(0, 0, 0.5, 0.9), box(0.6, 0.2, 0.7, 0.4))
+    # As if evening out the sizes had bent the island and moved it.
+    bent = lands(Polygon([(0.7, 0.3), (0.9, 0.3), (0.9, 0.5), (0.8, 0.45), (0.7, 0.5)]))[0]
+    after = realmap.keep_shapes([mainland, island], [mainland, bent], [{}, {"scale": 1.5}])
+    assert after[0].equals(mainland)
+    left, top, right, bottom = after[1].bounds
+    assert (right - left, bottom - top) == pytest.approx((0.15, 0.3))
+    assert after[1].centroid.distance(bent.centroid) < 1e-9
+    # Only for the ones that ask for it.
+    assert realmap.keep_shapes([mainland, island], [mainland, bent], [{}, {}])[1].equals(bent)
+
+
 def test_two_islands_that_grow_stay_apart():
     grown = realmap.adjust(
         lands(box(0.4, 0.4, 0.41, 0.41), box(0.45, 0.4, 0.46, 0.41)), [{"grow": 0.1}, {"grow": 0.1}]
@@ -209,6 +222,14 @@ def test_neighbours_that_only_meet_in_a_point_get_a_real_border():
     assert border >= mapfile.SHORTEST_BORDER
     assert top_right.distance(bottom_left) >= mapfile.SMALLEST_GAP
     assert coverage_is_valid([top_left, top_right, bottom_left, bottom_right])
+
+
+def test_a_border_in_two_pieces_gets_wider_at_one_of_them():
+    # The middle of these two borders is out at sea, as with Denmark and Lithuania.
+    bay = box(0.2, 0.3, 0.8, 0.5)
+    before = lands(box(0.1, 0.1, 0.9, 0.5).difference(bay), box(0.1, 0.5, 0.9, 0.9))
+    after = realmap.join_up(before, [(0, 1)])
+    assert union_all(after).area == pytest.approx(union_all(before).area)
 
 
 def test_a_thin_territory_can_be_widened_at_the_expense_of_its_neighbours():
@@ -241,6 +262,15 @@ def test_smoothing_keeps_shared_borders_shared_and_drops_specks():
 # Labels ----------------------------------------------------------------------
 
 
+def test_a_map_can_have_a_finer_coast():
+    bumps = [(x / 100, 0.1 + 0.004 * (x % 2)) for x in range(10, 91)]
+    islet = box(0.95, 0.1, 0.96, 0.11)
+    mainland = MultiPolygon([Polygon([*bumps, (0.9, 0.9), (0.1, 0.9)]), islet])
+    [usual], [fine] = (realmap.smooth([mainland], d) for d in (realmap.DETAIL, realmap.DETAIL / 10))
+    assert len(usual) == 1 and len(fine) == 2
+    assert len(fine[0].exterior.coords) > 2 * len(usual[0].exterior.coords)
+
+
 def test_labels_keep_clear_of_each_other():
     # Both would prefer the middle, where their badges and names would overlap.
     strips = [[box(0.3, 0.3, 0.7, 0.36)], [box(0.3, 0.36, 0.7, 0.42)]]
@@ -265,6 +295,14 @@ def test_labels_leave_sea_routes_in_view():
 
     assert hidden(realmap.place_labels(islands, names, [], SIZE)) > 0.01
     assert hidden(realmap.place_labels(islands, names, [], SIZE, [(0, 1)])) == 0
+
+
+def test_labels_ignore_a_strait_that_is_too_narrow_for_a_route():
+    # These all but touch, so there is no need to show that you can cross.
+    islands = [[box(0.3, 0.3, 0.7, 0.39)], [box(0.3, 0.395, 0.7, 0.53)]]
+    names = ["Palembang", "Jakarta"]
+    without = realmap.place_labels(islands, names, [], SIZE)
+    assert np.array_equal(realmap.place_labels(islands, names, [], SIZE, [(0, 1)]), without)
 
 
 def test_labels_keep_sea_routes_off_other_land():

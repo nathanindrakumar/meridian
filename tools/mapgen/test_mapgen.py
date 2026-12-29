@@ -257,6 +257,22 @@ def test_check_catches_a_sea_route_hidden_by_a_label():
         mapfile.check(world)
 
 
+def test_a_sea_route_can_hide_in_a_strait_that_hardly_shows():
+    settings = small_settings()
+    settings["sea_routes"] = [["t02", "t03"], ["t03", "t04"]]
+    shapes = squares()
+    shapes[3] = box(0.78, 0.2, 1, 0.5)
+    for gap, problem in ((0.02, True), (mapfile.NARROW_STRAIT / 2, False)):
+        shapes[2] = box(0.5 + gap, 0.2, 0.74, 0.5)
+        world = mapfile.build(settings, shapes)
+        assert mapfile.seen(world, "t02", "t03") < mapfile.SHORTEST_ROUTE
+        if problem:
+            with pytest.raises(mapfile.MapError, match="hard to see"):
+                mapfile.check(world)
+        else:
+            mapfile.check(world)
+
+
 def test_a_map_with_a_problem_still_gets_a_picture_but_not_into_the_game(tmp_path):
     (tmp_path / "docs/maps").mkdir(parents=True)
     (tmp_path / "src/maps").mkdir(parents=True)

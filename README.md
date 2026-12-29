@@ -118,16 +118,21 @@ python tools/mapgen/svg2map.py innermere drawing.svg
 3. Run `mapgen.py your-map`. It draws the picture in `docs/maps`, and says if anything can't
    be reached or would be hard to see. These settings help to fix that:
 
-   | Setting            | What it does                                                                        |
-   | ------------------ | ----------------------------------------------------------------------------------- |
-   | `size = 1.3`       | Makes a territory 30% larger than it would be                                       |
-   | `grow = 0.01`      | Puts a rim of extra land around small islands, and joins them up                    |
-   | `move = [0.02, 0]` | Moves an island, here a little to the right                                         |
-   | `widen = 0.005`    | Takes a strip from the neighbours of a very thin territory                          |
-   | `touch`            | Pairs that need a longer border, because they almost meet in a point                |
-   | `apart`            | Pairs that need a wider strait between them. A number after the names says how wide |
-   | `evenness`         | 0 keeps the real sizes, and 1 makes every territory equally large                   |
-   | `center`           | The middle of the map, in degrees. Without it, you get a flat map of the world      |
-   | `grid_width = 450` | Gives a wide map more room, by drawing its badges and names smaller                 |
+   | Setting            | What it does                                                                   |
+   | ------------------ | ------------------------------------------------------------------------------ |
+   | `size = 1.3`       | Makes a territory 30% larger than it would be                                  |
+   | `scale = 1.3`      | Makes an island 30% wider and taller, and keeps its real shape                 |
+   | `grow = 0.01`      | Puts a rim of extra land around small islands, and joins them up               |
+   | `move = [0.02, 0]` | Moves an island, here a little to the right                                    |
+   | `widen = 0.005`    | Takes a strip from the neighbours of a very thin territory                     |
+   | `touch`            | Pairs that need a longer border, because they almost meet in a point           |
+   | `apart`            | Pairs that need a wider strait between them                                    |
+   | `evenness`         | 0 keeps the real sizes, and 1 makes every territory equally large              |
+   | `coast`            | How much detail to leave out of the coast. Smaller numbers keep more           |
+   | `center`           | The middle of the map, in degrees. Without it, you get a flat map of the world |
+   | `grid_width = 600` | Gives a wide map more room, by drawing its badges and names smaller            |
+
+   A number after the names in `touch` or `apart` says how large the border or the strait
+   should be. Change shapes as little as you can: people notice when a country looks wrong.
 
 4. Then follow steps 4 and 5 above.
