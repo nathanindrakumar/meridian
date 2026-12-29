@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { REPLAY_TIME, replayFrames, type Battle, type Counts } from './battle';
 
 /** Whether the phone's Reduce Motion setting is on. */
-const prefersStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const prefersStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * Replays the latest battle. It returns the armies to show on the two badges for now,

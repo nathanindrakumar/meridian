@@ -1,8 +1,18 @@
 import { useMemo, type MouseEvent } from 'react';
 import { getMap, type GameState, type Point, type Territory } from '../core';
 import { BattleEffects } from './BattleEffects';
+import { diceOf } from './battle';
+import { turnOf, type BotMove } from './botMove';
 import { territoryLabel } from './describe';
-import { continentBorders, isWide, pathOf, routeLines } from './shapes';
+import {
+  badgeBox,
+  continentBorders,
+  diceBox,
+  isWide,
+  pathOf,
+  routeLines,
+  type Box,
+} from './shapes';
 import { isBotTurn, useGameStore } from './store';
 import { nearestTo, targetsFor } from './taps';
 import { useReplay } from './useReplay';
@@ -14,7 +24,8 @@ const TAP_REACH = 30;
 
 /** The board: an SVG image in which every territory can be tapped. */
 export function MapView({ game }: { game: GameState }) {
-  const { selection, battle, refusal, tap, clearSelection, skipBotTurn } = useGameStore();
+  const { selection, battle, botMove, refusal, tap, clearSelection, skipBotTurn } =
+    useGameStore();
   const replay = useReplay(battle);
   const sideways = useSideways();
   const map = getMap(game.mapId);
@@ -49,6 +60,18 @@ export function MapView({ game }: { game: GameState }) {
   const badgeOf = (id: string): Point => {
     const [x, y] = pointOf(id);
     return [x, y - 3];
+  };
+
+  /** What a zoomed map has to show of a bot's move: the badges, and the dice. */
+  const boxesOf = ({ places: [first = '', second] }: BotMove): Box[] => {
+    const from = badgeOf(first);
+    if (second === undefined) return [badgeBox(from)];
+    const to = badgeOf(second);
+    // The dice are still there when the armies move in, right after the battle.
+    const hasDice =
+      battle?.from === first && battle.to === second && diceOf(battle) !== null;
+    const dice = hasDice ? [diceBox(from, to, [width, height])] : [];
+    return [badgeBox(from), badgeBox(to), ...dice];
   };
 
   const isPicked = (id: string) => id === selection.from || id === selection.to;
@@ -97,6 +120,9 @@ export function MapView({ game }: { game: GameState }) {
       width={width}
       height={height}
       startFilled={!sideways && isWide(map)}
+      move={botMove && { ...botMove, boxes: boxesOf(botMove) }}
+      turn={turnOf(game)}
+      botTurn={botTurn}
       // Taps on a territory also reach the map underneath it, unless they are stopped there.
       onClick={botTurn ? skipBotTurn : tapSea}
     >

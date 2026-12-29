@@ -78,6 +78,29 @@ export function continentBorders(map: MapDefinition): [Point, Point][] {
   return borders;
 }
 
+/** A rectangle on the map's grid. */
+export type Box = [topLeft: Point, bottomRight: Point];
+
+/** The space for a badge and its territory's name, given the badge's centre. */
+export const badgeBox = ([x, y]: Point): Box => [
+  [x - 30, y - 30],
+  [x + 30, y + 30],
+];
+
+/** The sizes of the dice, and of the plate they lie on. */
+export const DIE = 13;
+export const GAP = 3;
+export const PLATE: Point = [3 * DIE + 4 * GAP, 2 * DIE + 3 * GAP];
+
+/** Where the plate goes for a battle between two badges. */
+export function diceBox(attacker: Point, target: Point, mapSize: Point): Box {
+  const [x, y] = placeDice(attacker, target, PLATE, mapSize);
+  return [
+    [x, y],
+    [x + PLATE[0], y + PLATE[1]],
+  ];
+}
+
 /** How much room a badge needs around its centre. */
 const BADGE_ROOM = 12;
 

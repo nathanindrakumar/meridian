@@ -289,6 +289,84 @@ describe('bot turns', () => {
   });
 });
 
+describe('the bot move for the map to follow', () => {
+  const attacking = (more: Partial<GameState> = {}) =>
+    position(
+      3,
+      { i01: [0, 1], i05: [1, 20] },
+      { phase: 'attack', currentPlayer: 1, ...more },
+    );
+
+  it('says where each move happened', () => {
+    load(attacking({ phase: 'reinforce', armiesToPlace: 3 }));
+    expect(store().botMove).toBeNull();
+    const seen = new Set<string>();
+    let last = store().botMove;
+    for (let move = 0; move < 40 && game().currentPlayer === 1; move++) {
+      const before = game();
+      const action = chooseAction(before);
+      store().playBotMove();
+      const { botMove } = store();
+      if (action.type === 'place') expect(botMove?.places).toEqual([action.territory]);
+      if (action.type === 'blitz' || action.type === 'fortify')
+        expect(botMove?.places).toEqual([action.from, action.to]);
+      if (action.type === 'occupy')
+        expect(botMove?.places).toEqual([before.conquest?.from, before.conquest?.to]);
+      // Nothing happens on the map, so carry on looking at the last move.
+      if (action.type === 'endPhase') expect(botMove).toBe(last);
+      else expect(botMove?.id).not.toBe(last?.id);
+      seen.add(action.type);
+      last = botMove;
+    }
+    expect([...seen]).toEqual(expect.arrayContaining(['place', 'blitz', 'occupy']));
+  });
+
+  it('tells one turn from the next', () => {
+    store().startGame({ seats: toSeats(QUICK_START), seed: 1 });
+    const turns = new Map<string, number>();
+    for (let move = 0; move < 100 && isBotTurn(game()); move++) {
+      const player = game().currentPlayer;
+      store().playBotMove();
+      const { botMove } = store();
+      if (botMove && game().currentPlayer === player) turns.set(botMove.turn, player);
+    }
+    expect(new Set(turns.values()).size).toBe(turns.size);
+  });
+
+  it('is forgotten after a skip, and once you play', () => {
+    load(attacking());
+    store().playBotMove();
+    expect(store().botMove).not.toBeNull();
+    store().skipBotTurn();
+    expect(store().botMove).toBeNull();
+
+    load(position(3, { i01: [0, 1] }, { phase: 'reinforce', armiesToPlace: 3 }));
+    const botMove = { id: 1, turn: '1', places: ['i05'] };
+    useGameStore.setState({ botMove });
+    store().tap('i01');
+    expect(store().botMove).toBeNull();
+  });
+
+  it('leaves out manual setup, where bots take turns too quickly', () => {
+    store().startGame({
+      seats: toSeats(QUICK_START),
+      rules: { manualSetup: true },
+      seed: 4,
+    });
+    for (let move = 0; move < 20; move++) {
+      if (isBotTurn(game())) store().playBotMove();
+      else {
+        const [mine] = Object.entries(game().territories).find(
+          ([, it]) => it.owner === 0,
+        )!;
+        store().act({ type: 'place', player: 0, territory: mine, count: 1 });
+      }
+      expect(game().phase).toBe('setup');
+      expect(store().botMove).toBeNull();
+    }
+  });
+});
+
 it('plays whole games through the store', () => {
   // The human seat borrows a bot's judgement, but sends its moves like the screen does.
   for (let seed = 0; seed < 20; seed++) {

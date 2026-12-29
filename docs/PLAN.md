@@ -335,6 +335,7 @@ Player colours come from the Okabe-Ito colourblind-safe set. Owned territories u
 - A conquered territory fades to its new colour over 0.3 s.
 - An invalid tap gives a small shake, and shows the territory’s name until the next tap.
 - AI turns play at Normal (0.6 s per action), Fast (0.2 s) or Instant speed. Tapping the map skips to the end of the AI turn.
+- While the map is zoomed in, it slides (0.3 s) to every AI move that is off the screen, and zooms out a little if a move needs more room. When it is your turn, it goes back to where you had it. Dragging or pinching during an AI turn stops the sliding for the rest of that turn. Manual setup is too quick to follow, so there the map keeps still.
 - When the phone’s Reduce Motion setting is on (`prefers-reduced-motion`), movement is replaced by crossfades.
 - Safari on iPhone has no vibration API, so Phase 1 has no haptics on iPhone. All calls go through one `haptic()` helper that does nothing there and vibrates on Android. Phase 2 connects it to real haptics.
 

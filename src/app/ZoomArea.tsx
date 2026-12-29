@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { Point } from '../core';
+import { useFollow, type Move } from './useFollow';
 import { fillView, keepOnMap, moveView, viewBox, WHOLE_MAP, type View } from './zoom';
 
 /** How far a finger has to move, in screen pixels, before a tap becomes a drag. */
@@ -20,6 +21,11 @@ interface Props {
   height: number;
   /** Whether to start zoomed in, so that the map fills the screen's height. */
   startFilled: boolean;
+  /** The bots' latest move, which the map slides to. */
+  move: Move | null;
+  /** The turn under way, and whether it is a bot's. */
+  turn: string;
+  botTurn: boolean;
   onClick: (event: MouseEvent<SVGSVGElement>) => void;
   /** What to draw: whatever is written between <ZoomArea> and </ZoomArea>. */
   children: ReactNode;
@@ -31,7 +37,16 @@ interface Props {
  * The zoom is kept here and not in MapView, because React redraws the component whose
  * state changes. This way a pinch only changes viewBox, and not the 40 territories.
  */
-export function ZoomArea({ width, height, startFilled, onClick, children }: Props) {
+export function ZoomArea({
+  width,
+  height,
+  startFilled,
+  move,
+  turn,
+  botTurn,
+  onClick,
+  children,
+}: Props) {
   const size: Point = [width, height];
   /** What fits on the screen while the whole map is showing. See keepOnMap. */
   const [frame, setFrame] = useState(size);
@@ -39,7 +54,16 @@ export function ZoomArea({ width, height, startFilled, onClick, children }: Prop
   const [chosen, setChosen] = useState<View | null>(null);
   const start = startFilled ? fillView(size, frame) : WHOLE_MAP;
   // The space for the map can change, for example when Safari hides its toolbars.
-  const view = keepOnMap(chosen ?? start, size, frame);
+  const own = keepOnMap(chosen ?? start, size, frame);
+  const [isHeld, setHeld] = useState(false);
+  const follow = useFollow({ own, move, turn, botTurn, isHeld, size, frame });
+  const { view } = follow;
+
+  /** Leaves the map where it is now, and stops following the bots. */
+  const takeOver = () => {
+    setChosen(view);
+    follow.stop();
+  };
 
   // useRef also remembers a value between redraws, but changing it doesn't cause one.
   const svg = useRef<SVGSVGElement>(null);
@@ -86,15 +110,22 @@ export function ZoomArea({ width, height, startFilled, onClick, children }: Prop
       draggedAt.current = -Infinity;
     }
     if (fingers.current.size < 2) fingers.current.set(event.pointerId, locate(event));
+    // The map mustn't slide away under a finger that is about to tap something. In a bot's
+    // turn a tap only skips, so then it can carry on.
+    if (follow.isAway && !botTurn) takeOver();
   };
 
-  const move = (event: PointerEvent) => {
+  const drag = (event: PointerEvent) => {
     const last = fingers.current.get(event.pointerId);
     if (!last) return;
     const now = locate(event);
     if (fingers.current.size === 1 && !dragging.current) {
       const distance = Math.hypot(now[0] - last[0], now[1] - last[1]) * measure().pixels;
       if (view.scale === 1 || distance < DRAG_DISTANCE) return;
+    }
+    if (!dragging.current) {
+      takeOver();
+      setHeld(true);
     }
     dragging.current = true;
     const before = [...fingers.current.values()];
@@ -107,6 +138,7 @@ export function ZoomArea({ width, height, startFilled, onClick, children }: Prop
   const release = (event: PointerEvent) => {
     fingers.current.delete(event.pointerId);
     if (dragging.current) draggedAt.current = event.timeStamp;
+    if (fingers.current.size === 0) setHeld(false);
   };
 
   return (
@@ -116,7 +148,7 @@ export function ZoomArea({ width, height, startFilled, onClick, children }: Prop
         className="map"
         viewBox={viewBox(view, size)}
         onPointerDown={press}
-        onPointerMove={move}
+        onPointerMove={drag}
         onPointerUp={release}
         onPointerCancel={release}
         // "Capture" handlers run before the territories' own, so this can stop them.
@@ -128,7 +160,13 @@ export function ZoomArea({ width, height, startFilled, onClick, children }: Prop
         {children}
       </svg>
       {view.scale > 1 ? (
-        <button className="zoom-button" onClick={() => setChosen(WHOLE_MAP)}>
+        <button
+          className="zoom-button"
+          onClick={() => {
+            setChosen(WHOLE_MAP);
+            follow.stop();
+          }}
+        >
           Whole map
         </button>
       ) : (
