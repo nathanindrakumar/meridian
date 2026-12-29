@@ -76,6 +76,13 @@ export function replayFrames({ counts }: Battle): Counts[] {
   );
 }
 
+/**
+ * The roll to show as dice, if there is one. A longer blitz has too many dice to show, so
+ * its badges count down instead.
+ */
+export const diceOf = ({ rolls }: Battle): Roll | null =>
+  rolls.length === 1 ? (rolls[0] ?? null) : null;
+
 /** Which dice lost, by position. The highest dice meet, then the next highest. */
 export function losingDice({ attackerDice, defenderDice }: Roll): {
   attacker: number[];

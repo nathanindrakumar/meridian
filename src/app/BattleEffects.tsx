@@ -1,12 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { GameState, Point } from '../core';
-import { losingDice, REPLAY_TIME, type Battle, type Roll } from './battle';
-import { placeDice } from './shapes';
-
-/** Sizes on the map's grid. */
-const DIE = 13;
-const GAP = 3;
-const PLATE: Point = [3 * DIE + 4 * GAP, 2 * DIE + 3 * GAP];
+import { diceOf, losingDice, REPLAY_TIME, type Battle, type Roll } from './battle';
+import { DIE, diceBox, GAP, PLATE } from './shapes';
 
 /** Where the pips go on a die, numbered like the keys of a phone, from 1 to 9. */
 const PIPS: Record<number, number[]> = {
@@ -36,16 +31,15 @@ export function BattleEffects({ battle, game, from, to, size }: Props) {
   const colorOf = (player: number) => game.players[player]?.color ?? 'neutral';
   const attacker = colorOf(battle.attacker);
   const defender = colorOf(battle.defender);
-  const [roll] = battle.rolls;
+  const roll = diceOf(battle);
 
   return (
     // The CSS waits for the replay, so that its length is only written down once.
     <g className="battle" style={{ '--replay': `${REPLAY_TIME}ms` } as CSSProperties}>
-      {/* A blitz has too many dice to show, so its badges count down instead. */}
-      {roll && battle.rolls.length === 1 && (
+      {roll && (
         <g
           className="plate"
-          transform={`translate(${placeDice(from, to, PLATE, size).join()})`}
+          transform={`translate(${diceBox(from, to, size)[0].join()})`}
         >
           <rect width={PLATE[0]} height={PLATE[1]} rx={6} />
           <DiceRow

@@ -1,25 +1,37 @@
 import { useMemo, type MouseEvent } from 'react';
 import { getMap, type GameState, type Point, type Territory } from '../core';
 import { BattleEffects } from './BattleEffects';
+import { diceOf } from './battle';
+import { turnOf, type BotMove } from './botMove';
 import { territoryLabel } from './describe';
-import { continentBorders } from './shapes';
+import {
+  badgeBox,
+  continentBorders,
+  diceBox,
+  isWide,
+  pathOf,
+  routeLines,
+  type Box,
+} from './shapes';
 import { isBotTurn, useGameStore } from './store';
 import { nearestTo, targetsFor } from './taps';
 import { useReplay } from './useReplay';
+import { useSideways } from './useSideways';
 import { ZoomArea } from './ZoomArea';
-
-/** The map is drawn on a grid this wide, then stretched to fit the screen. */
-const WIDTH = 300;
 
 /** How far a tap can miss a territory's label and still count, in screen pixels. */
 const TAP_REACH = 30;
 
 /** The board: an SVG image in which every territory can be tapped. */
 export function MapView({ game }: { game: GameState }) {
-  const { selection, battle, refusal, tap, clearSelection, skipBotTurn } = useGameStore();
+  const { selection, battle, botMove, refusal, tap, clearSelection, skipBotTurn } =
+    useGameStore();
   const replay = useReplay(battle);
+  const sideways = useSideways();
   const map = getMap(game.mapId);
-  const height = WIDTH / map.aspectRatio;
+  // The map is drawn on a grid of this size, then stretched to fit the screen.
+  const width = map.gridWidth;
+  const height = width / map.aspectRatio;
 
   const botTurn = isBotTurn(game);
   const targets = botTurn ? new Set() : targetsFor(game, selection.from);
@@ -27,7 +39,7 @@ export function MapView({ game }: { game: GameState }) {
   const choosing = targets.size > 0;
 
   /** Turns a position from the map file, from 0 to 1, into one on the grid. */
-  const place = ([x, y]: Point): Point => [x * WIDTH, y * height];
+  const place = ([x, y]: Point): Point => [x * width, y * height];
 
   // useMemo keeps the answer until something in the list changes, like lru_cache in
   // Python. The borders depend only on the map, so they are worked out once per game.
@@ -35,11 +47,11 @@ export function MapView({ game }: { game: GameState }) {
     () =>
       continentBorders(map)
         .map(([[x1, y1], [x2, y2]]) => {
-          const [left, right] = [x1 * WIDTH, x2 * WIDTH];
+          const [left, right] = [x1 * width, x2 * width];
           return `M${left} ${y1 * height}L${right} ${y2 * height}`;
         })
         .join(''),
-    [map, height],
+    [map, width, height],
   );
 
   const pointOf = (id: string): Point =>
@@ -50,9 +62,25 @@ export function MapView({ game }: { game: GameState }) {
     return [x, y - 3];
   };
 
-  const outlineOf = (territory: Territory) =>
-    territory.polygon.map((point) => place(point).join()).join(' ');
+  /** What a zoomed map has to show of a bot's move: the badges, and the dice. */
+  const boxesOf = ({ places: [first = '', second] }: BotMove): Box[] => {
+    const from = badgeOf(first);
+    if (second === undefined) return [badgeBox(from)];
+    const to = badgeOf(second);
+    // The dice are still there when the armies move in, right after the battle.
+    const hasDice =
+      battle?.from === first && battle.to === second && diceOf(battle) !== null;
+    const dice = hasDice ? [diceBox(from, to, [width, height])] : [];
+    return [badgeBox(from), badgeBox(to), ...dice];
+  };
+
   const isPicked = (id: string) => id === selection.from || id === selection.to;
+  const isOutlined = (id: string) => isPicked(id) || targets.has(id);
+  /**
+   * All the names at once would clutter the map. So they only show where there is an
+   * outline, and on a territory that was tapped but can't be used, to say what it is.
+   */
+  const showsName = (id: string) => isOutlined(id) || id === refusal?.territory;
 
   /** Who holds a territory and with how many armies, or did, while a battle replays. */
   const holderOf = (id: string) => {
@@ -65,7 +93,7 @@ export function MapView({ game }: { game: GameState }) {
   /** The class names for a territory's colour, and for fading into the background. */
   const styleOf = (territory: Territory) => {
     const { id } = territory;
-    const dimmed = choosing && !targets.has(id) && !isPicked(id);
+    const dimmed = choosing && !isOutlined(id);
     const color = game.players[holderOf(id).owner]?.color ?? 'neutral';
     return `${color} ${dimmed ? 'dimmed' : ''}`;
   };
@@ -86,16 +114,26 @@ export function MapView({ game }: { game: GameState }) {
 
   return (
     <ZoomArea
-      width={WIDTH}
+      // With another key, React starts again with a new one. So turning the phone forgets
+      // any zoom, which was for a screen of another shape.
+      key={sideways ? 'sideways' : 'upright'}
+      width={width}
       height={height}
+      startFilled={!sideways && isWide(map)}
+      move={botMove && { ...botMove, boxes: boxesOf(botMove) }}
+      turn={turnOf(game)}
+      botTurn={botTurn}
       // Taps on a territory also reach the map underneath it, unless they are stopped there.
       onClick={botTurn ? skipBotTurn : tapSea}
     >
-      {map.seaRoutes.map(([a, b]) => {
-        const [x1, y1] = pointOf(a);
-        const [x2, y2] = pointOf(b);
-        return <line key={a + b} className="sea-route" {...{ x1, y1, x2, y2 }} />;
-      })}
+      {map.seaRoutes.flatMap((route) =>
+        routeLines(map, route).map(([start, end], index) => {
+          const [x1, y1] = place(start);
+          const [x2, y2] = place(end);
+          const key = `${route.join()} ${index}`;
+          return <line key={key} className="sea-route" {...{ x1, y1, x2, y2 }} />;
+        }),
+      )}
 
       {map.territories.map((territory) => {
         const { id } = territory;
@@ -122,7 +160,7 @@ export function MapView({ game }: { game: GameState }) {
               if (!botTurn) tap(id);
             }}
           >
-            <polygon points={outlineOf(territory)} />
+            <path d={pathOf(territory, place)} />
           </g>
         );
       })}
@@ -139,12 +177,12 @@ export function MapView({ game }: { game: GameState }) {
 
       {/* SVG has no z-index: later shapes cover earlier ones. So outlines come last. */}
       {map.territories
-        .filter(({ id }) => targets.has(id) || isPicked(id))
+        .filter(({ id }) => isOutlined(id))
         .map((territory) => (
-          <polygon
+          <path
             key={territory.id}
             className={isPicked(territory.id) ? 'outline picked' : 'outline'}
-            points={outlineOf(territory)}
+            d={pathOf(territory, place)}
           />
         ))}
 
@@ -165,9 +203,11 @@ export function MapView({ game }: { game: GameState }) {
               <text className="count" x={x} y={y}>
                 {holderOf(id).armies}
               </text>
-              <text className="name" x={x} y={y + 15}>
-                {name}
-              </text>
+              {showsName(id) && (
+                <text className="name" x={x} y={y + 15}>
+                  {name}
+                </text>
+              )}
             </g>
           );
         })}
@@ -178,7 +218,7 @@ export function MapView({ game }: { game: GameState }) {
             game={game}
             from={badgeOf(battle.from)}
             to={badgeOf(battle.to)}
-            size={[WIDTH, height]}
+            size={[width, height]}
           />
         )}
       </g>

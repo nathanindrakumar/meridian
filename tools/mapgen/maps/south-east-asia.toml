@@ -1,0 +1,148 @@
+# The South East Asia map. Change it here, then run:
+# python tools/mapgen/mapgen.py south-east-asia
+#
+# A realistic map. british-isles.toml explains how these work.
+
+id = "south-east-asia"
+name = "South East Asia"
+description = "Jungle rivers and island chains."
+kind = "realistic"
+version = 1
+aspect_ratio = 0.75
+
+# Links across water, drawn as dashed lines.
+sea_routes = [
+  ["Aceh", "Malaya"],
+  ["Malaya", "Padang"],
+  ["Palembang", "Jakarta"],
+  ["Surabaya", "Bali"],
+  ["Bali", "Timor"],
+  ["Timor", "Maluku"],
+  ["Maluku", "Papua"],
+  ["Maluku", "Manado"],
+  ["Makassar", "Kutai"],
+  ["Makassar", "Bali"],
+  ["Surabaya", "Banjar"],
+  ["Palembang", "Pontianak"],
+  ["Malaya", "Pontianak"],
+  ["Hue", "Luzon"],
+  ["Sabah", "Palawan"],
+  ["Palawan", "Manila"],
+  ["Manila", "Visayas"],
+  ["Visayas", "Mindanao"],
+  ["Mindanao", "Manado"],
+]
+
+[view]
+# Where some places end up on the map: [longitude, latitude, x, y]. The mainland gets more
+# room than it would have, and the open sea less.
+places = [
+  [97.5, 28, 0.17, 0.06], [92.5, 21, 0.03, 0.27], [95, 16, 0.07, 0.46], [108, 21.5, 0.58, 0.20],
+  [109.3, 13, 0.60, 0.48], [104.8, 8.7, 0.44, 0.64], [100.5, 13.5, 0.28, 0.47], [98.5, 9, 0.20, 0.66],
+  [103.8, 1.3, 0.34, 0.87], [95.3, 5.5, 0.05, 0.78], [105.8, -5.8, 0.31, 1.085], [105.2, -6.8, 0.30, 1.195],
+  [114.4, -8, 0.545, 1.23], [109, 1.5, 0.43, 0.89], [119, 5.3, 0.69, 0.74], [114.5, -4, 0.54, 1.06],
+  [121, 18.5, 0.78, 0.18], [126.3, 6.5, 0.95, 0.60], [117, 8.3, 0.67, 0.60], [125, 1.5, 0.82, 0.80],
+  [120, -5.6, 0.70, 1.06], [127.3, -8.4, 0.84, 1.24], [131, -1, 0.88, 0.86], [141, -3, 1.03, 0.92],
+  [141, -9, 1.03, 1.10],
+]
+box = [0.02, 0.06, 0.98, 1.28]
+detail = 0.08
+evenness = 0.5
+# Straits that would be too narrow to see. The first of each pair makes room.
+apart = [
+  ["Surabaya", "Bali"],
+]
+# Neighbours that would meet almost in a point. This makes their border long enough to see.
+touch = [
+  ["Shan", "Yangon"],
+  ["Shan", "Tanintharyi"],
+  ["Chiang Mai", "Isan"],
+  ["Bangkok", "Kra"],
+  ["Laos", "Cambodia"],
+  ["Sabah", "Sarawak"],
+  ["Pontianak", "Kutai"],
+]
+
+[[continents]]
+id = "irrawaddy"
+name = "Irrawaddy"
+bonus = 3
+label = [0.34, 0.05]
+territories = [
+  { name = "Kachin", land = ["MM-11", "MM-01"] },
+  { name = "Mandalay", land = ["MM-04", "MM-03", "MM-16", "MM-14"] },
+  { name = "Shan", land = ["MM-17", "MM-12"] },
+  { name = "Yangon", land = ["MM-02", "MM-06", "MM-07"] },
+  { name = "Tanintharyi", size = 1.2, widen = 0.006, land = ["MM-15", "MM-13", "MM-05"] },
+]
+
+[[continents]]
+id = "mekong"
+name = "Mekong"
+bonus = 6
+label = [0.56, 0.12]
+territories = [
+  { name = "Hanoi", land = ["VNM"] },
+  { name = "Laos", size = 1.2, land = ["LAO"] },
+  { name = "Chiang Mai", size = 1.15, land = ["THA:Northern"] },
+  { name = "Isan", land = ["THA:Northeastern"] },
+  { name = "Bangkok", size = 1.1, land = ["THA"] },
+  { name = "Hue", land = ["VNM:Bắc Trung Bộ", "VNM:Nam Trung Bộ", "VNM:Tây Nguyên", "VN-27"] },
+  { name = "Cambodia", land = ["KHM"] },
+  { name = "Saigon", size = 1.3, land = ["VNM:Đông Nam Bộ", "VNM:đồng bằng sông Cửu Long", "VN-73", "VN-39", "VN-CT"] },
+]
+
+[[continents]]
+id = "sunda"
+name = "Sunda"
+bonus = 5
+label = [0.12, 1.10]
+territories = [
+  { name = "Kra", land = ["THA:Southern"] },
+  { name = "Malaya", land = ["MYS", "SGP"] },
+  { name = "Aceh", land = ["ID-AC", "ID-SU"] },
+  { name = "Padang", land = ["ID-SB", "ID-RI", "ID-JA", "ID-KR"] },
+  { name = "Palembang", land = ["ID-SS", "ID-BE", "ID-LA", "ID-BB"] },
+  { name = "Jakarta", land = ["ID-JB", "ID-JK", "ID-BT"] },
+  { name = "Surabaya", land = ["ID-JI", "ID-JT", "ID-YO"] },
+]
+
+[[continents]]
+id = "borneo"
+name = "Borneo"
+bonus = 3
+label = [0.46, 0.70]
+territories = [
+  { name = "Sabah", land = ["MY-12", "MY-15"] },
+  { name = "Sarawak", land = ["MY-13", "BRN"] },
+  { name = "Pontianak", land = ["ID-KB"] },
+  { name = "Kutai", land = ["ID-KI"] },
+  { name = "Banjar", land = ["ID-KT", "ID-KS"] },
+]
+
+[[continents]]
+id = "philippines"
+name = "Philippines"
+bonus = 3
+label = [0.85, 0.10]
+territories = [
+  { name = "Luzon", land = ["PHL:Ilocos (Region I)", "PHL:Cagayan Valley (Region II)", "PHL:Cordillera Administrative Region (CAR)"] },
+  { name = "Manila", land = ["PHL:Central Luzon (Region III)", "PHL:National Capital Region", "PHL:CALABARZON (Region IV-A)", "PHL:Bicol (Region V)", "PHL:MIMAROPA (Region IV-B)"] },
+  { name = "Visayas", land = ["PHL:Western Visayas (Region VI)", "PHL:Central Visayas (Region VII)", "PHL:Eastern Visayas (Region VIII)"] },
+  { name = "Palawan", grow = 0.006, land = ["PH-PLW"] },
+  { name = "Mindanao", land = ["PHL"] },
+]
+
+[[continents]]
+id = "banda-sea"
+name = "Banda Sea"
+bonus = 3
+label = [0.80, 1.30]
+territories = [
+  { name = "Manado", land = ["ID-SA", "ID-GO", "ID-ST"] },
+  { name = "Makassar", land = ["ID-SN", "ID-SG", "ID-SR"] },
+  { name = "Maluku", grow = 0.008, land = ["ID-MA", "ID-MU"] },
+  { name = "Papua", grow = 0.006, land = ["ID-PA", "ID-PB"] },
+  { name = "Bali", grow = 0.008, move = [0.01, 0], land = ["ID-BA", "ID-NB"] },
+  { name = "Timor", grow = 0.008, land = ["ID-NT", "TLS"] },
+]

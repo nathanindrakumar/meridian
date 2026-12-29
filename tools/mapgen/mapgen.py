@@ -8,19 +8,13 @@ import argparse
 from itertools import combinations
 
 import numpy as np
-from shapely import (
-    MultiPoint,
-    get_parts,
-    line_merge,
-    polygonize,
-    segmentize,
-    union_all,
-    voronoi_polygons,
-)
+from shapely import MultiPoint, get_parts, segmentize, voronoi_polygons
 from shapely.geometry import LineString, Point, Polygon
 
 import mapfile
+import realmap
 from mapfile import MapError
+from outlines import round_corners, soften
 
 RELAXING_ROUNDS = 40
 ATTEMPTS = 40  # How many ways to divide each continent before picking the best.
@@ -77,23 +71,6 @@ def split_continent(continent, seed, index):
     ]
 
 
-def round_corners(points):
-    """Chaikin's algorithm: cuts every corner twice, and keeps both ends where they are.
-
-    The coast of an island with one territory is a loop, which has no ends to keep.
-    """
-    is_loop = np.array_equal(points[0], points[-1])
-    for _ in range(2):
-        start, end = points[:-1], points[1:]
-        cut = np.stack([0.75 * start + 0.25 * end, 0.25 * start + 0.75 * end], axis=1)
-        cut = cut.reshape(-1, 2)
-        if is_loop:
-            points = np.concatenate([cut, cut[:1]])
-        else:
-            points = np.concatenate([points[:1], cut[1:-1], points[-1:]])
-    return points
-
-
 def make_wobble(rng):
     """Returns a function that bends straight lines into natural-looking ones.
 
@@ -115,42 +92,25 @@ def make_wobble(rng):
     return wobble
 
 
-def soften(cells, wobble):
-    """Rounds and bends the cells' edges. Shared edges are handled once, so none split."""
-    # Cut all the outlines wherever three or more territories (or the sea) meet.
-    edges = line_merge(union_all([cell.boundary for cell in cells], grid_size=1e-6))
-    softened = []
-    for edge in get_parts(edges):
-        points = np.array(edge.coords)
-        if len(points) > 2:
-            points = round_corners(points)
-        fine = np.array(segmentize(LineString(points), 0.01).coords)
-        softened.append(LineString(wobble(fine)).simplify(0.0015))
+def bend(cells, wobble):
+    """Turns the straight edges of the cells into natural-looking ones."""
 
-    # Land all the way round a sea turns the sea into a piece as well, so leave that out.
-    land = union_all(cells)
-    pieces = [
-        piece
-        for piece in get_parts(polygonize(softened))
-        if piece.intersection(land).area > piece.area / 2
-    ]
-    if len(pieces) != len(cells):
-        # The waves in make_wobble can be steep enough to push one border across another.
-        raise MapError("Two borders cross after bending. Try other seeds, or another outline")
-    # Pair each piece with the cell it came from: the one it overlaps most.
-    matched = [max(pieces, key=lambda piece: piece.intersection(cell).area) for cell in cells]
-    if len({id(piece) for piece in matched}) != len(cells):
-        raise MapError("The edges moved too far. Try another seed")
-    return matched
+    def redraw(points):
+        fine = np.array(segmentize(LineString(round_corners(points)), 0.01).coords)
+        return LineString(wobble(fine)).simplify(0.0015).coords
+
+    return soften(cells, redraw)
 
 
 def generate(settings):
+    if settings["kind"] == "realistic":
+        return realmap.generate(settings)
     seed = settings["seed"]
     cells = []
     for index, continent in enumerate(settings["continents"]):
         cells += split_continent(continent, continent.get("seed", seed), index)
     wobble = make_wobble(np.random.default_rng(seed))
-    return mapfile.build(settings, soften(cells, wobble))
+    return mapfile.build(settings, bend(cells, wobble))
 
 
 def main():

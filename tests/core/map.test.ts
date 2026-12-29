@@ -6,7 +6,9 @@ import {
   parseMap,
   STANDARD_MAP,
   type MapDefinition,
+  type MapKind,
   type Point,
+  type Territory,
 } from '../../src/core';
 import islet from '../../src/maps/islet.json';
 
@@ -36,6 +38,23 @@ describe('the maps to choose from', () => {
 
   it('have different names', () => {
     expect(new Set(MAPS.map((map) => map.name)).size).toBe(MAPS.length);
+  });
+
+  it('come in two kinds, invented ones and real places', () => {
+    const named = (kind: MapKind) =>
+      MAPS.filter((m) => m.kind === kind).map((m) => m.name);
+    expect(named('fictional')).toEqual([
+      'Meridian',
+      'Innermere',
+      'Lantern Isles',
+      'Twinshore',
+    ]);
+    expect(named('realistic')).toEqual([
+      'Earth',
+      'South East Asia',
+      'South Asia',
+      'British Isles',
+    ]);
   });
 });
 
@@ -77,6 +96,9 @@ describe.each(named(MAPS))('%s', (_name, map) => {
 const edgesOf = (polygon: Point[]) =>
   polygon.map((point, i): [Point, Point] => [point, polygon[(i + 1) % polygon.length]!]);
 
+/** Every outline of a territory: the main one, and then its islands. */
+const outlinesOf = ({ polygon, islands }: Territory) => [polygon, ...islands];
+
 /** Counts how often a line from the point to the right edge crosses the outline. */
 function isInside([x, y]: Point, polygon: Point[]): boolean {
   const crossings = edgesOf(polygon).filter(
@@ -101,24 +123,49 @@ describe.each(named([parseMap(islet), ...MAPS]))('the shapes on %s', (_name, map
   });
 
   it('never cross themselves', () => {
-    for (const { id, polygon } of map.territories) {
-      const edges = edgesOf(polygon);
+    for (const territory of map.territories) {
+      const edges = outlinesOf(territory).flatMap(edgesOf);
       const crossing = edges.some((one, i) =>
         edges.slice(i + 1).some((two) => cross(one, two)),
       );
-      expect(crossing, id).toBe(false);
+      expect(crossing, territory.id).toBe(false);
     }
   });
 
   it('leave the continent names in the sea', () => {
     for (const { name, labelPoint } of map.continents) {
-      const hit = map.territories.find((t) => isInside(labelPoint, t.polygon));
+      const hit = map.territories.find((t) =>
+        outlinesOf(t).some((outline) => isInside(labelPoint, outline)),
+      );
       expect(hit?.name, name).toBeUndefined();
     }
   });
 });
 
 describe('parseMap', () => {
+  it('reads the optional fields, or fills them in', () => {
+    const plain = parseMap(islet);
+    expect(plain.territories[0]?.islands).toEqual([]);
+    expect(plain.wraps).toBe(false);
+    expect(plain.gridWidth).toBe(300);
+
+    const island = [
+      [0.05, 0.05],
+      [0.1, 0.05],
+      [0.1, 0.1],
+    ];
+    const map = parseMap(
+      brokenIslet((m) => {
+        m.territories[0].islands = [island];
+        m.wraps = true;
+        m.gridWidth = 450;
+      }),
+    );
+    expect(map.territories[0]?.islands).toEqual([island]);
+    expect(map.wraps).toBe(true);
+    expect(map.gridWidth).toBe(450);
+  });
+
   it.each<[string, (map: any) => void, RegExp]>([
     ['a missing field', (m) => delete m.territories[0].name, /name/],
     ['a map with no description', (m) => delete m.description, /description/],
@@ -143,6 +190,16 @@ describe('parseMap', () => {
       /labelPoint/,
     ],
     ['a polygon with 2 points', (m) => m.territories[0].polygon.splice(2), /polygon/],
+    [
+      'an island with 2 points',
+      (m) => {
+        m.territories[0].islands = [m.territories[0].polygon.slice(2)];
+      },
+      /islands/,
+    ],
+    ['an unknown kind of map', (m) => (m.kind = 'imaginary'), /kind/],
+    ['an edge setting that is not true or false', (m) => (m.wraps = 'yes'), /wraps/],
+    ['a grid with no width', (m) => (m.gridWidth = 0), /gridWidth/],
     [
       'a continent with 1 territory',
       (m) => {

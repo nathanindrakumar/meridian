@@ -2,6 +2,7 @@
   "id": "meridian-world",
   "name": "Meridian",
   "description": "The original map. Four lands, linked by sea.",
+  "kind": "fictional",
   "version": 1,
   "aspectRatio": 0.75,
   "continents": [

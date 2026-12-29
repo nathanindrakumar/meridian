@@ -19,6 +19,7 @@ import {
   type TerritoryId,
 } from '../core';
 import { battleFrom, type Battle } from './battle';
+import { botMoveFrom, type BotMove } from './botMove';
 import { describeEvents } from './describe';
 import { haptic } from './haptic';
 import { clearSave, readSave, writeSave } from './save';
@@ -51,7 +52,12 @@ interface GameStore {
   log: string[];
   /** The latest battle, for the map to replay. */
   battle: Battle | null;
-  /** The latest tap, if it couldn't do anything. The id is different every time. */
+  /** The bots' latest move, for a zoomed map to follow. Null once somebody else plays. */
+  botMove: BotMove | null;
+  /**
+   * The latest tap, if it couldn't do anything. The map shows the territory's name until
+   * something else happens. The id is different every time.
+   */
   refusal: { id: number; territory: TerritoryId } | null;
 
   show: (screen: Screen) => void;
@@ -147,16 +153,17 @@ function advance(
   };
 }
 
+/** Nothing picked, and no battle, bot's move or refused tap to show. */
+const EMPTY_MAP = { selection: NOTHING, battle: null, botMove: null, refusal: null };
+
 /** The store before any game has started. */
 const EMPTY = {
+  ...EMPTY_MAP,
   game: null,
   savedAt: 0,
   saveProblem: false,
   holder: null,
-  selection: NOTHING,
   log: [],
-  battle: null,
-  refusal: null,
 };
 
 // create() makes the store. `set` changes some of its fields and `get` reads them.
@@ -182,7 +189,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   },
 
   // Whoever resumes may not be the person who was playing, so ask again.
-  resume: () => set({ screen: 'game', selection: NOTHING, battle: null, holder: null }),
+  resume: () => set({ ...EMPTY_MAP, screen: 'game', holder: null }),
 
   ready: () => set({ holder: get().game?.currentPlayer ?? null }),
 
@@ -191,7 +198,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     if (!game || isBotTurn(game) || isHandoff(get())) return;
     try {
       const next = advance(game, get(), action);
-      set(next);
+      set({ ...next, botMove: null, refusal: null });
       haptic(next.game?.phase === 'occupy' ? 'conquered' : 'tap');
     } catch (error) {
       // A tap can arrive just after the position has changed. The engine refuses the
@@ -212,12 +219,15 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     if (result.action) act(result.action);
   },
 
-  clearSelection: () => set({ selection: NOTHING }),
+  clearSelection: () => set({ selection: NOTHING, refusal: null }),
 
   playBotMove: () => {
     const { game } = get();
     if (!game || !isBotTurn(game)) return;
-    set(advance(game, get(), chooseAction(game)));
+    const action = chooseAction(game);
+    // Some actions change nothing on the map, so then keep looking at the last one.
+    const botMove = botMoveFrom(game, action) ?? get().botMove;
+    set({ ...advance(game, get(), action), botMove });
   },
 
   skipBotTurn: () => {
@@ -233,8 +243,8 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     ) {
       next = advance(next.game, next, chooseAction(next.game));
     }
-    // There is no time to watch the battles, so leave them out.
-    set({ ...next, battle: null });
+    // There is no time to watch the moves, so leave them out.
+    set({ ...next, battle: null, botMove: null });
   },
 }));
 

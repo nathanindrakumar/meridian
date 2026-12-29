@@ -2,6 +2,7 @@
   "id": "innermere",
   "name": "Innermere",
   "description": "One great land around an inland sea.",
+  "kind": "fictional",
   "version": 1,
   "aspectRatio": 0.75,
   "continents": [

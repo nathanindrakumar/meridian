@@ -6,6 +6,7 @@
 id = "lantern-isles"
 name = "Lantern Isles"
 description = "Scattered islands. Every crossing counts."
+kind = "fictional"
 version = 1
 aspect_ratio = 0.75
 

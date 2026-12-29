@@ -7,3 +7,4 @@ tests/fixtures/
 # Written by tools/mapgen, one territory per line. Islet is written by hand.
 src/maps/*.json
 !src/maps/islet.json
+tools/mapgen/land/

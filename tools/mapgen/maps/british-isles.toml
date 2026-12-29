@@ -1,0 +1,158 @@
+# The British Isles map. Change it here, then run: python tools/mapgen/mapgen.py british-isles
+#
+# A realistic map: each territory lists the real places it is made of. land.py explains the
+# codes and fetches their shapes, so run it again after changing any `land`.
+
+id = "british-isles"
+name = "British Isles"
+description = "Britain and Ireland, from Cornwall to Shetland."
+kind = "realistic"
+version = 1
+aspect_ratio = 0.75
+
+# Links across water, drawn as dashed lines.
+sea_routes = [
+  ["Northern Isles", "Highlands"],
+  ["Northern Isles", "Grampian"],
+  ["Hebrides", "Highlands"],
+  ["Argyll", "Antrim"],
+  ["Hebrides", "Donegal"],
+  ["Antrim", "Borders"],
+  ["Isle of Man", "Antrim"],
+  ["Isle of Man", "Cumbria"],
+  ["Isle of Man", "Snowdonia"],
+  ["Leinster", "Snowdonia"],
+  ["Wexford", "Pembroke"],
+  ["Kerry", "Cornwall"],
+  ["East Anglia", "Kent"],
+  ["Pembroke", "Devon"],
+]
+
+[view]
+center = [-4.0, 55.0]
+box = [0.01, 0.07, 0.925, 1.28]
+detail = 0.03
+evenness = 0.6
+# Straits that would be too narrow to see. The first of each pair makes room.
+apart = [
+  ["East Anglia", "Kent"],
+  ["Wessex", "Glamorgan", 0.045],
+]
+# Neighbours that would meet almost in a point. This makes their border long enough to see.
+touch = [
+  ["Argyll", "Tayside"],
+  ["Antrim", "Leinster"],
+  ["Connacht", "Wexford"],
+  ["Yorkshire", "Lincoln"],
+  ["Lancashire", "Severn"],
+  ["Severn", "Wessex"],
+  ["Pembroke", "Glamorgan"],
+]
+
+[[continents]]
+id = "scotland"
+name = "Scotland"
+bonus = 5
+label = [0.75, 0.30]
+territories = [
+  { name = "Northern Isles", land = ["GB-ORK", "GB-ZET"], move = [-0.02, 0.07], grow = 0.012 },
+  { name = "Hebrides", land = ["GB-ELS"] },
+  { name = "Highlands", land = ["GB-HLD"] },
+  { name = "Grampian", land = ["GB-MRY", "GB-ABD", "GB-ABE"] },
+  { name = "Argyll", land = ["GB-AGB"] },
+  { name = "Tayside", land = ["GB-PKN", "GB-ANS", "GB-DND", "GB-FIF", "GB-CLK"] },
+  { name = "Lowlands", size = 1.25, land = [
+    "GB-WLN", "GB-EDH", "GB-MLN", "GB-ELN", "GB-FAL", "GB-STG", "GB-NLK", "GB-EDU", "GB-GLG", "GB-SLK",
+    "GB-WDU", "GB-NAY", "GB-IVC", "GB-RFW", "GB-ERW",
+  ] },
+  { name = "Borders", land = ["GB-DGY", "GB-SCB", "GB-SAY", "GB-EAY"] },
+]
+
+[[continents]]
+id = "ireland"
+name = "Ireland"
+bonus = 5
+label = [0.13, 0.55]
+territories = [
+  { name = "Donegal", land = ["IE-DL", "IE-SO", "IE-LM"] },
+  { name = "Tyrone", land = [
+    "GB-DRY", "GB-STB", "GB-FER", "GB-DGN", "GB-ARM", "GB-LMV", "GB-MFT", "GB-OMH", "GB-CKT",
+    "GB-CLR", "IE-MN", "IE-CN",
+  ] },
+  { name = "Antrim", land = [
+    "GB-MYL", "GB-LRN", "GB-CKF", "GB-NTA", "GB-BFS", "GB-NDN", "GB-ARD", "GB-DOW",
+    "GB-LSB", "GB-BLY", "GB-BLA", "GB-CSR", "GB-ANT", "GB-CGV", "GB-BNB", "GB-NYM",
+  ] },
+  { name = "Connacht", size = 0.85, land = ["IE-MO", "IE-G", "IE-RN"] },
+  { name = "Leinster", land = [
+    "IE-LH", "IE-MH", "IE-D", "IE-WW", "IE-KE", "IE-LD", "IE-WH", "IE-OY", "IE-LS",
+  ] },
+  { name = "Wexford", land = ["IE-WX", "IE-WD", "IE-KK", "IE-CW", "IE-TA"] },
+  { name = "Kerry", size = 0.85, land = ["IE-KY", "IE-CO", "IE-CE", "IE-LK"] },
+]
+
+[[continents]]
+id = "north"
+name = "The North"
+bonus = 4
+label = [0.84, 0.60]
+territories = [
+  { name = "Northumbria", land = ["GBR:North East"] },
+  { name = "Cumbria", land = ["GB-CMA"] },
+  { name = "Isle of Man", land = ["IMN"], grow = 0.012 },
+  { name = "Yorkshire", size = 0.9, land = ["GBR:Yorkshire and the Humber"] },
+  { name = "Lancashire", land = ["GBR:North West"] },
+]
+
+[[continents]]
+id = "midlands"
+name = "Midlands"
+bonus = 4
+label = [0.896, 0.812]
+territories = [
+  { name = "Derby", size = 1.35, land = ["GB-DBY", "GB-DER", "GB-STS", "GB-STE", "GB-NTT", "GB-NGM"] },
+  { name = "Lincoln", land = ["GB-LIN", "GB-NLN", "GB-NEL", "GB-RUT"] },
+  { name = "Severn", size = 1.15, land = [
+    "GB-SHR", "GB-TFW", "GB-HEF", "GB-WOR", "GB-BIR", "GB-WLV", "GB-DUD", "GB-SAW", "GB-WLL",
+    "GB-GLS",
+  ] },
+  { name = "Arden", size = 1.25, land = [
+    "GB-WAR", "GB-COV", "GB-SOL", "GB-LEC", "GB-LCE", "GB-NTH", "GB-MIK", "GB-CBF", "GB-BDF",
+  ] },
+  { name = "East Anglia", size = 0.95, land = ["GB-NFK", "GB-SFK", "GB-CAM", "GB-PTE", "GB-ESS", "GB-SOS"] },
+]
+
+[[continents]]
+id = "wales"
+name = "Wales"
+bonus = 2
+label = [0.366, 0.968]
+territories = [
+  { name = "Snowdonia", land = ["GB-GWN", "GB-CWY", "GB-DEN", "GB-AGY", "GB-FLN", "GB-WRX"] },
+  { name = "Powys", size = 1.2, land = ["GB-POW", "GB-CGN"] },
+  { name = "Pembroke", land = ["GB-PEM", "GB-CMN"] },
+  { name = "Glamorgan", land = [
+    "GB-SWA", "GB-NTL", "GB-BGE", "GB-VGL", "GB-CRF", "GB-RCT", "GB-CAY", "GB-MTY", "GB-BGW",
+    "GB-TOF", "GB-NWP", "GB-MON",
+  ] },
+]
+
+[[continents]]
+id = "south"
+name = "The South"
+bonus = 5
+label = [0.75, 1.305]
+territories = [
+  { name = "Cornwall", land = ["GB-CON", "GB-IOS"] },
+  { name = "Devon", land = ["GB-DEV", "GB-TOB", "GB-PLY"] },
+  { name = "Wessex", land = [
+    "GB-SOM", "GB-NSM", "GB-BST", "GB-BAS", "GB-DOR", "GB-BMH", "GB-POL", "GB-SGC",
+  ] },
+  { name = "Chilterns", size = 1.4, land = ["GB-WIL", "GB-SWD", "GB-OXF", "GB-BKM", "GB-WBK"] },
+  { name = "Hampshire", land = ["GB-HAM", "GB-POR", "GB-STH", "GB-IOW", "GB-WSX"] },
+  { name = "London", size = 1.4, land = [
+    "GBR:Greater London", "GB-SRY", "GB-SLG", "GB-WNM", "GB-HRT", "GB-LUT", "GB-THR", "GB-BRC",
+    "GB-WOK", "GB-RDG",
+  ] },
+  { name = "Kent", land = ["GB-KEN", "GB-MDW", "GB-ESX", "GB-BNH"] },
+]
