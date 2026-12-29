@@ -51,6 +51,12 @@ export function MapView({ game }: { game: GameState }) {
   };
 
   const isPicked = (id: string) => id === selection.from || id === selection.to;
+  const isOutlined = (id: string) => isPicked(id) || targets.has(id);
+  /**
+   * All the names at once would clutter the map. So they only show where there is an
+   * outline, and on a territory that was tapped but can't be used, to say what it is.
+   */
+  const showsName = (id: string) => isOutlined(id) || id === refusal?.territory;
 
   /** Who holds a territory and with how many armies, or did, while a battle replays. */
   const holderOf = (id: string) => {
@@ -63,7 +69,7 @@ export function MapView({ game }: { game: GameState }) {
   /** The class names for a territory's colour, and for fading into the background. */
   const styleOf = (territory: Territory) => {
     const { id } = territory;
-    const dimmed = choosing && !targets.has(id) && !isPicked(id);
+    const dimmed = choosing && !isOutlined(id);
     const color = game.players[holderOf(id).owner]?.color ?? 'neutral';
     return `${color} ${dimmed ? 'dimmed' : ''}`;
   };
@@ -140,7 +146,7 @@ export function MapView({ game }: { game: GameState }) {
 
       {/* SVG has no z-index: later shapes cover earlier ones. So outlines come last. */}
       {map.territories
-        .filter(({ id }) => targets.has(id) || isPicked(id))
+        .filter(({ id }) => isOutlined(id))
         .map((territory) => (
           <path
             key={territory.id}
@@ -166,9 +172,11 @@ export function MapView({ game }: { game: GameState }) {
               <text className="count" x={x} y={y}>
                 {holderOf(id).armies}
               </text>
-              <text className="name" x={x} y={y + 15}>
-                {name}
-              </text>
+              {showsName(id) && (
+                <text className="name" x={x} y={y + 15}>
+                  {name}
+                </text>
+              )}
             </g>
           );
         })}

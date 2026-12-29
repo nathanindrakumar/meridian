@@ -348,4 +348,22 @@ describe('what the map animates', () => {
     store().tap('i01');
     expect(store().refusal).toBeNull();
   });
+
+  // The map shows the name of the territory until then.
+  it('forgets a refused tap on a tap in the sea, and when the game moves on', () => {
+    load(position(3, { i01: [0, 4] }));
+    store().tap('i05');
+    expect(store().refusal).not.toBeNull();
+    store().clearSelection();
+    expect(store().refusal).toBeNull();
+
+    store().tap('i05');
+    store().act({ type: 'endPhase', player: 0 });
+    expect(store().refusal).toBeNull();
+
+    store().tap('i05');
+    store().show('menu');
+    store().resume();
+    expect(store().refusal).toBeNull();
+  });
 });

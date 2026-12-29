@@ -782,6 +782,7 @@ dialog .buttons button {
   stroke: color-mix(in srgb, var(--player) 35%, var(--land));
   stroke-width: 1.75px;
   stroke-linejoin: round;
+  animation: appear 0.2s;
 }
 
 .label .count,
@@ -803,10 +804,6 @@ dialog .buttons button {
 /* The land itself stays solid, or the sea routes would show through it. */
 .territory.dimmed path {
   fill: color-mix(in srgb, var(--player) 12%, var(--land));
-}
-
-.label.dimmed .name {
-  stroke: color-mix(in srgb, var(--player) 12%, var(--land));
 }
 
 .label.dimmed text,
@@ -981,7 +978,7 @@ dialog .buttons button {
   }
 }
 
-/* These replace the movement above when the phone asks for less of it. */
+/* Most of these replace the movement above when the phone asks for less of it. */
 @keyframes appear {
   from {
     opacity: 0;

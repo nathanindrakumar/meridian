@@ -27,6 +27,11 @@ export const nextStep = (page: Page) =>
 export const territories = (page: Page, owner: string) =>
   page.getByRole('button', { name: new RegExp(`, ${owner}, \\d+ arm`) });
 
+/** The territory names that show on the map, in alphabetical order. */
+export async function namesOnMap(page: Page): Promise<string[]> {
+  return (await page.locator('svg.map .label .name').allTextContents()).sort();
+}
+
 /**
  * Taps a territory at its label, as a person would. A plain tap() goes for the middle of
  * the whole shape, and for a group of islands that can be out at sea.

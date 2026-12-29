@@ -318,6 +318,7 @@ Player colours come from the Okabe-Ito colourblind-safe set. Owned territories u
 - Attack: tap your territory (2+ armies). Valid targets highlight and everything else dims. Tap a target and the panel shows both army counts, the win probability for a blitz, a dice-count picker, and Roll and Blitz buttons. After a conquest, a slider (defaulting to the maximum) sets how many armies move in.
 - Fortify: tap the source, and reachable territories highlight. Tap the destination, set the slider and confirm, which ends the turn. Until then, tapping Attack in the phase bar goes back to attacking.
 - Tapping the sea clears the selection.
+- Territory names stay off the map until they are useful, to keep it uncluttered. They show on the selected territory and, when attacking or fortifying, on everywhere it can go. Continent names and bonuses always show, and the panel names whatever is selected.
 
 **Phone web details**
 
@@ -330,7 +331,7 @@ Player colours come from the Okabe-Ito colourblind-safe set. Owned territories u
 
 - Dice appear in a small overlay near the target and settle in about 0.4 s; losses flash on both army badges. Blitz shows the badges counting down, then the final tally.
 - A conquered territory fades to its new colour over 0.3 s.
-- An invalid tap gives a small shake.
+- An invalid tap gives a small shake, and shows the territory’s name until the next tap.
 - AI turns play at Normal (0.6 s per action), Fast (0.2 s) or Instant speed. Tapping the map skips to the end of the AI turn.
 - When the phone’s Reduce Motion setting is on (`prefers-reduced-motion`), movement is replaced by crossfades.
 - Safari on iPhone has no vibration API, so Phase 1 has no haptics on iPhone. All calls go through one `haptic()` helper that does nothing there and vibrates on Android. Phase 2 connects it to real haptics.

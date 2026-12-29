@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   expectNoScrolling,
+  namesOnMap,
   nextStep,
   openMenu,
   phase,
@@ -272,6 +273,63 @@ for (const { name, height, rem } of [
     await expectNoScrolling(page);
   });
 }
+
+test('names show only for the choice and where it can go', async ({ page }, testInfo) => {
+  const shot = (name: string) => screenshot(page, testInfo, `names-${name}`);
+  const winterdeep = page.getByRole('button', { name: /^Winterdeep/ });
+  const fennimoor = page.getByRole('button', { name: /^Fennimoor/ });
+  const tapSea = () => page.locator('svg.map').tap({ position: { x: 3, y: 3 } });
+  /** What VoiceOver calls each place that the choice can go to, without the armies. */
+  const targets = async () => {
+    const labels = await page
+      .locator('[data-target="true"]')
+      .evaluateAll((all) => all.map((each) => each.getAttribute('aria-label')!));
+    return labels.map((label) => label.split(',')[0]!);
+  };
+
+  await openMenu(page, 0.17);
+  await page.getByRole('button', { name: 'Quick start' }).tap();
+  await waitForMe(page);
+  expect(await namesOnMap(page)).toEqual([]);
+  await shot('none');
+
+  // Reinforce: the territory that gets the armies.
+  await winterdeep.tap();
+  expect(await namesOnMap(page)).toEqual(['Winterdeep']);
+  await expect(page.locator('.controls')).toContainText('Winterdeep');
+  await shot('reinforce');
+  // A territory that can't be used still says what it is called.
+  await fennimoor.tap();
+  expect(await namesOnMap(page)).toEqual(['Fennimoor']);
+  await tapSea();
+  expect(await namesOnMap(page)).toEqual([]);
+
+  // Attack: where it starts and everywhere it can go, also once a target is picked.
+  await winterdeep.tap();
+  await page.getByRole('button', { name: /^All/ }).tap();
+  await nextStep(page).tap();
+  expect(await namesOnMap(page)).toEqual([]);
+  await winterdeep.tap();
+  const enemies = await targets();
+  expect(enemies).toContain('Fennimoor');
+  expect(await namesOnMap(page)).toEqual(['Winterdeep', ...enemies].sort());
+  await shot('attack');
+  await fennimoor.tap();
+  expect(await namesOnMap(page)).toEqual(['Winterdeep', ...enemies].sort());
+  await expect(phase(page)).toHaveText(/Winterdeep \d+ → Fennimoor \d+/);
+  await page.getByRole('button', { name: 'Blitz' }).tap();
+  await page.getByRole('button', { name: /^Move in/ }).tap();
+  await tapSea();
+  expect(await namesOnMap(page)).toEqual([]);
+
+  // Fortify: the same, between the player's own territories.
+  await nextStep(page).tap();
+  await fennimoor.tap();
+  const own = await targets();
+  expect(own).toContain('Winterdeep');
+  expect(await namesOnMap(page)).toEqual(['Fennimoor', ...own].sort());
+  await shot('fortify');
+});
 
 test('tapping the sea clears the choice', async ({ page }) => {
   await openMenu(page);

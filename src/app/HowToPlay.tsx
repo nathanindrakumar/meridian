@@ -67,7 +67,7 @@ export function HowToPlay() {
 
       <h2>Handy to know</h2>
       <ul>
-        <li>Pinch the map to zoom in.</li>
+        <li>Tap any territory to see its name. Pinch the map to zoom in.</li>
         <li>Tap the map to skip a bot’s turn, or make bots faster in Settings.</li>
         <li>The game saves itself after every move.</li>
         <li>

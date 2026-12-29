@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   expectNoScrolling,
+  namesOnMap,
   nextStep,
   openMenu,
   phase,
@@ -146,33 +147,48 @@ for (const colorScheme of ['light', 'dark'] as const) {
   });
 }
 
-/** No army badge may hide any part of another territory's name. */
+/**
+ * Taps every territory in turn. Each one has to show its name and no other, with no army
+ * badge in front of any part of it.
+ */
 async function expectReadableNames(page: Page): Promise<void> {
-  const hidden = await page.locator('svg.map .label').evaluateAll((labels) => {
-    const parts = labels.map((label) => ({
-      name: label.querySelector('.name')!,
-      badge: label.querySelector('circle')!.getBoundingClientRect(),
-    }));
-    return parts.flatMap(({ name, badge: own }) => {
+  // With less motion, a refused tap blinks and doesn't shake, so everything stays put.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const problems = await page.locator('svg.map').evaluate(async (map) => {
+    const found: string[] = [];
+    for (const territory of map.querySelectorAll('[role="button"]')) {
+      const called = territory.getAttribute('aria-label')!.split(',')[0]!;
+      territory.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await new Promise(requestAnimationFrame);
+
+      const names = [...map.querySelectorAll('.label .name')];
+      const [name] = names;
+      if (names.length !== 1 || name?.textContent !== called) {
+        found.push(`${called} shows ${names.map((each) => each.textContent).join()}`);
+        continue;
+      }
       const { left, top, width, height } = name.getBoundingClientRect();
+      const others = [...map.querySelectorAll('.label')]
+        .filter((label) => !label.contains(name))
+        .map((label) => label.querySelector('circle')!.getBoundingClientRect());
       // Looks at 60 points along the middle of the name.
-      const points = Array.from(
+      const covered = Array.from(
         { length: 60 },
         (_, i) => left + ((i + 0.5) * width) / 60,
-      );
-      const covered = points.filter((x) =>
-        parts.some(({ badge }) => {
+      ).filter((x) =>
+        others.some((badge) => {
           const radius = badge.width / 2;
           const dx = x - (badge.left + radius);
           const dy = top + height / 2 - (badge.top + radius);
-          return badge !== own && Math.hypot(dx, dy) < radius;
+          return Math.hypot(dx, dy) < radius;
         }),
       );
-      const share = Math.round((100 * covered.length) / points.length);
-      return covered.length > 0 ? [`${name.textContent}: ${share}%`] : [];
-    });
+      if (covered.length > 0) found.push(`${called} is behind a badge`);
+    }
+    return found;
   });
-  expect(hidden).toEqual([]);
+  expect(problems).toEqual([]);
+  await page.emulateMedia({ reducedMotion: null });
 }
 
 // Whole games are played elsewhere, and the rules are the same on every map. What differs
@@ -196,11 +212,12 @@ for (const name of [
     await page.getByRole('button', { name: new RegExp(`^${name}`) }).tap();
     await tap(page, 'Start game');
     expect(await waitForMe(page)).toBe('my turn');
-    await expectReadableNames(page);
+    expect(await namesOnMap(page)).toEqual([]);
     await page.emulateMedia({ colorScheme: 'light' });
     await shot('light');
     await page.emulateMedia({ colorScheme: 'dark' });
     await shot('dark');
+    await expectReadableNames(page);
 
     const round = async () => (await saved(page)).game.round;
     const first = await round();
