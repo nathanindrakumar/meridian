@@ -168,6 +168,7 @@ export function parseMap(json: unknown): MapDefinition {
     kind: readKind(data.kind),
     version: readPositive(data.version, 'version'),
     aspectRatio: readPositive(data.aspectRatio, 'aspectRatio'),
+    gridWidth: readPositive(data.gridWidth ?? 300, 'gridWidth'),
     continents: readList(data.continents, 'continents').map(readContinent),
     territories: readList(data.territories, 'territories').map(readTerritory),
     seaRoutes: readList(data.seaRoutes, 'seaRoutes').map((route, index) => {

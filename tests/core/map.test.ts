@@ -143,10 +143,11 @@ describe.each(named([parseMap(islet), ...MAPS]))('the shapes on %s', (_name, map
 });
 
 describe('parseMap', () => {
-  it('reads islands, and maps whose left and right edges meet', () => {
+  it('reads the optional fields, or fills them in', () => {
     const plain = parseMap(islet);
     expect(plain.territories[0]?.islands).toEqual([]);
     expect(plain.wraps).toBe(false);
+    expect(plain.gridWidth).toBe(300);
 
     const island = [
       [0.05, 0.05],
@@ -157,10 +158,12 @@ describe('parseMap', () => {
       brokenIslet((m) => {
         m.territories[0].islands = [island];
         m.wraps = true;
+        m.gridWidth = 450;
       }),
     );
     expect(map.territories[0]?.islands).toEqual([island]);
     expect(map.wraps).toBe(true);
+    expect(map.gridWidth).toBe(450);
   });
 
   it.each<[string, (map: any) => void, RegExp]>([
@@ -196,6 +199,7 @@ describe('parseMap', () => {
     ],
     ['an unknown kind of map', (m) => (m.kind = 'imaginary'), /kind/],
     ['an edge setting that is not true or false', (m) => (m.wraps = 'yes'), /wraps/],
+    ['a grid with no width', (m) => (m.gridWidth = 0), /gridWidth/],
     [
       'a continent with 1 territory',
       (m) => {

@@ -30,6 +30,7 @@ from outlines import round_corners, soften
 
 JOIN = 0.018  # Half the length of a border that join_up() makes.
 STRAIT = 0.025  # How wide to make a strait that would be too narrow to see.
+NORTH = 63  # In degrees. See mercator().
 ROUNDS = 40  # How often even_out() moves the borders a little.
 DETAIL = 0.00006  # In square map units. Smaller bumps in a border are smoothed away.
 SMALLEST_ISLAND = 0.0002  # In square map units, about 4 px wide on a small iPhone.
@@ -63,6 +64,18 @@ def flatten(center):
         return np.stack([x, -y], axis=1)
 
     return project
+
+
+def mercator(points):
+    """The flat world map that everyone knows, with straight lines of longitude and latitude.
+
+    It keeps the shapes of places right, but stretches the far north a lot. So north of
+    NORTH the stretching stops growing, or Greenland would look bigger than Africa.
+    """
+    lon, lat = np.radians(points.T)
+    north = np.radians(NORTH)
+    y = np.log(np.tan(np.pi / 4 + np.minimum(lat, north) / 2))
+    return np.stack([lon, -y - np.maximum(lat - north, 0) / np.cos(north)], axis=1)
 
 
 def pin(places):
@@ -265,12 +278,13 @@ def crowding(points, width, others, widths):
 SEA = -1
 
 
-def owners_of(islands, aspect):
+def owners_of(islands, size):
     """The map in small squares, each with the position of its territory, or SEA.
 
     Land gets a rim of one square, so that a route can't clip a corner between two of them.
     """
-    squares = np.full((round(1 / aspect / STEP) + 1, round(1 / STEP) + 1), SEA)
+    width, height = size
+    squares = np.full((round(height / STEP) + 1, round(width / STEP) + 1), SEA)
     for index, parts in enumerate(islands):
         for part in (part.buffer(STEP) for part in parts):
             left, top, right, bottom = (max(int(edge / STEP), 0) for edge in part.bounds)
@@ -304,7 +318,7 @@ def hidden(points, width, other, other_width, owners, ends):
     return too_little + crosses.mean(axis=1) * length
 
 
-def place_labels(islands, names, fixed, aspect, routes=()):
+def place_labels(islands, names, fixed, size, routes=()):
     """Picks a spot in every territory, so that badges and names stay clear of each other.
 
     `fixed` has the names of the continents, which stay where the settings put them. The
@@ -312,7 +326,8 @@ def place_labels(islands, names, fixed, aspect, routes=()):
     """
     regions = [name_width(name) * REGION_SIZE for name, _ in fixed]
     widths = np.array([name_width(name) for name in names] + regions)
-    owners = owners_of(islands, aspect)
+    width, height = size
+    owners = owners_of(islands, size)
     across_from = [[] for _ in names]
     for a, b in routes:
         if MultiPolygon(islands[a]).distance(MultiPolygon(islands[b])) < NEARBY:
@@ -337,9 +352,9 @@ def place_labels(islands, names, fixed, aspect, routes=()):
         score += 0.5 * np.maximum(mapfile.BADGE_ROOM - depth, 0)
         # Keep the name on the map too.
         x, y = points.T
-        over = np.maximum(widths[index] / 2 + AIR - np.minimum(x, 1 - x), 0)
+        over = np.maximum(widths[index] / 2 + AIR - np.minimum(x, width - x), 0)
         over += np.maximum(mapfile.BADGE + mapfile.BADGE_UP - y, 0)
-        over += np.maximum(y + 0.06 - 1 / aspect, 0)
+        over += np.maximum(y + 0.06 - height, 0)
         spots.append(points)
         scores.append(score + 10 * over)
 
@@ -383,7 +398,10 @@ def generate(settings):
     territories = land.territories_of(settings)
     names = [territory["name"] for territory in territories]
     view = settings["view"]
-    project = pin(view["places"]) if "places" in view else flatten(view["center"])
+    if "places" in view:
+        project = pin(view["places"])
+    else:
+        project = flatten(view["center"]) if "center" in view else mercator
     lands = fit(reshape(land.load(settings), project), view["box"])
     lands = adjust(lands, territories)
     sizes = np.array([territory.get("size", 1) for territory in territories])
@@ -392,5 +410,6 @@ def generate(settings):
     islands = smooth(join_up(lands, pairs_in(view, "touch", names)))
     fixed = [(f"{c['name']} +{c['bonus']}", c["label"]) for c in settings["continents"]]
     routes = pairs_in(settings, "sea_routes", names)
-    labels = place_labels(islands, names, fixed, settings["aspect_ratio"], routes)
+    size = mapfile.size_of(settings["aspect_ratio"], settings.get("grid_width", mapfile.GRID))
+    labels = place_labels(islands, names, fixed, size, routes)
     return mapfile.build(settings, islands, labels)

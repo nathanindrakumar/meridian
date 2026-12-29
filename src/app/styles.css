@@ -402,6 +402,8 @@ select {
 
 .maps .map-preview {
   width: 100%;
+  /* The same frame for every map, so that a wide one like Earth keeps the names in line. */
+  aspect-ratio: 3 / 4;
   margin-bottom: 6px;
 }
 

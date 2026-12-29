@@ -47,7 +47,7 @@ def read_shapes(file, settings):
         raise MapError(f"The drawing's width divided by its height should be {aspect}")
 
     # svgelements has already applied the scale of the page, so measure against that.
-    scale = svg.width
+    scale = svg.width / mapfile.size_of(aspect, settings.get("grid_width", mapfile.GRID))[0]
     found = {}
     for element in svg.elements():
         if isinstance(element, Path) and element.id:

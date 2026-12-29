@@ -11,6 +11,9 @@ import realmap
 from mapfile import MapError
 
 
+SIZE = mapfile.size_of(0.75)  # Of an ordinary map.
+
+
 def lands(*shapes):
     return [MultiPolygon([shape]) for shape in shapes]
 
@@ -89,6 +92,16 @@ def test_land_past_the_seam_joins_the_far_east():
     assert merged["Chukotka"].bounds == pytest.approx((170, 60, 190, 70), abs=0.01)
 
 
+def test_an_island_on_the_seam_stays_in_one_piece():
+    # St Lawrence Island, for example. It mustn't be stretched all the way round the world.
+    island = box(-171.5, 63, -168.5, 64)
+    merged = land.merge({"Alaska": [box(-168, 60, -141, 70), island]}, -169, 0.1)
+    assert [part.bounds for part in merged["Alaska"].geoms] == [
+        pytest.approx((-168, 60, -141, 70), abs=0.01),
+        pytest.approx((188.5, 63, 191.5, 64), abs=0.01),
+    ]
+
+
 def test_asks_for_new_land_when_the_settings_changed(tmp_path):
     settings = {
         "id": "test",
@@ -107,6 +120,20 @@ def test_asks_for_new_land_when_the_settings_changed(tmp_path):
 
 
 # Fitting it to a phone -------------------------------------------------------
+
+
+def test_mercator_keeps_shapes_right_except_in_the_far_north():
+    def shape(lon, lat):
+        """How much taller than wide a small square looks."""
+        half = 0.05 / np.cos(np.radians(lat))
+        square = np.array([[lon - half, lat], [lon + half, lat], [lon, lat - 0.05], [lon, lat + 0.05]])
+        west, east, south, north = realmap.mercator(square)
+        assert north[1] < south[1]  # South is down.
+        assert west[1] == east[1]  # Lines of latitude are straight.
+        return (south[1] - north[1]) / (east[0] - west[0])
+
+    assert [shape(0, 0), shape(100, -40), shape(-100, 60)] == pytest.approx([1, 1, 1], rel=0.001)
+    assert shape(-40, 80) < 0.5
 
 
 def test_the_projection_keeps_sizes_right():
@@ -217,7 +244,7 @@ def test_smoothing_keeps_shared_borders_shared_and_drops_specks():
 def test_labels_keep_clear_of_each_other():
     # Both would prefer the middle, where their badges and names would overlap.
     strips = [[box(0.3, 0.3, 0.7, 0.36)], [box(0.3, 0.36, 0.7, 0.42)]]
-    labels = realmap.place_labels(strips, ["Northern Isles", "Southern Isles"], [], 0.75)
+    labels = realmap.place_labels(strips, ["Northern Isles", "Southern Isles"], [], SIZE)
     for parts, label in zip(strips, labels, strict=True):
         assert parts[0].contains(Point(label))
     apart = np.hypot(*(labels[0] - labels[1]))
@@ -232,12 +259,12 @@ def test_labels_leave_sea_routes_in_view():
     names = ["Palembang", "Jakarta"]
 
     def hidden(labels):
-        owners = realmap.owners_of(islands, 0.75)
+        owners = realmap.owners_of(islands, SIZE)
         first, second = (mapfile.name_width(name) for name in names)
         return realmap.hidden(labels[:1], first, labels[1], second, owners, (0, 1))[0]
 
-    assert hidden(realmap.place_labels(islands, names, [], 0.75)) > 0.01
-    assert hidden(realmap.place_labels(islands, names, [], 0.75, [(0, 1)])) == 0
+    assert hidden(realmap.place_labels(islands, names, [], SIZE)) > 0.01
+    assert hidden(realmap.place_labels(islands, names, [], SIZE, [(0, 1)])) == 0
 
 
 def test_labels_keep_sea_routes_off_other_land():
@@ -252,13 +279,13 @@ def test_labels_keep_sea_routes_off_other_land():
     def crosses(labels):
         return LineString([labels[0], labels[2]]).intersects(islands[1][0])
 
-    assert crosses(realmap.place_labels(islands, names, [], 0.75))
-    assert not crosses(realmap.place_labels(islands, names, [], 0.75, [(0, 2)]))
+    assert crosses(realmap.place_labels(islands, names, [], SIZE))
+    assert not crosses(realmap.place_labels(islands, names, [], SIZE, [(0, 2)]))
 
 
 def test_names_stay_on_the_map():
     coast, inland = [box(0, 0.3, 0.12, 0.5)], [box(0.12, 0.3, 0.4, 0.5)]
-    labels = realmap.place_labels([coast, inland], ["Balochistan", "Sindh"], [], 0.75)
+    labels = realmap.place_labels([coast, inland], ["Balochistan", "Sindh"], [], SIZE)
     # The middle of the land would be at 0.06, where the name runs off the left.
     assert labels[0][0] >= mapfile.name_width("Balochistan") / 2 > 0.06
 

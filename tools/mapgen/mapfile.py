@@ -1,8 +1,9 @@
 """What mapgen.py and svg2map.py share: settings, neighbours, checks and output files.
 
-Shapes are shapely polygons in "map units": x runs from 0 to 1 and y from 0 to
-1 / aspect_ratio, so that distances mean the same in both directions. The JSON file
-stretches y back to 0-1, as docs/PLAN.md asks.
+Shapes are shapely polygons in "map units", in which distances mean the same in both
+directions. One unit is as wide as an ordinary map, so x runs from 0 to 1. A map with a
+`grid_width` of 450 is half as wide again, and there x runs from 0 to 1.5. The JSON file
+stretches both x and y to 0-1, as docs/PLAN.md asks.
 """
 
 import json
@@ -18,7 +19,9 @@ HERE = Path(__file__).parent
 ROOT = HERE.parents[1]
 MAPS = HERE / "maps"  # One settings file per map, named after its id.
 
-# In map units, where 1 is the width of the map. On a small iPhone that is about 300 px.
+GRID = 300  # How wide the game draws an ordinary map, in the units of its badges and text.
+
+# In map units, where 1 is the width of an ordinary map: about 300 px on a small iPhone.
 SHORTEST_BORDER = 0.03  # Any shorter, and you can't tell whether two territories touch.
 SMALLEST_GAP = 0.015  # Any closer, and territories seem to touch when they don't.
 BADGE = 10 / 300  # The radius of an army badge, as MapView.tsx draws it.
@@ -44,6 +47,12 @@ def load_settings(map_id):
     if map_id not in map_ids():
         raise MapError(f"No map is called {map_id}. There are: {', '.join(map_ids())}")
     return tomllib.loads((MAPS / f"{map_id}.toml").read_text())
+
+
+def size_of(aspect, grid_width=GRID):
+    """The width and height of a map, in map units."""
+    width = grid_width / GRID
+    return width, width / aspect
 
 
 def islands_of(continent):
@@ -77,9 +86,11 @@ def build(settings, shapes, labels=None):
     has a point for each.
     """
     aspect = settings["aspect_ratio"]
+    grid_width = settings.get("grid_width", GRID)
+    width, height = size_of(aspect, grid_width)
 
     def to_json_point(x, y):
-        return [round(x, DECIMALS), round(y * aspect, DECIMALS)]
+        return [round(x / width, DECIMALS), round(y / height, DECIMALS)]
 
     def outline(polygon):
         return [to_json_point(*point) for point in polygon.exterior.coords[:-1]]
@@ -132,6 +143,8 @@ def build(settings, shapes, labels=None):
     }
     if settings.get("wraps"):
         world["wraps"] = True
+    if grid_width != GRID:
+        world["gridWidth"] = grid_width
 
     by_id = {t["id"]: t for t in territories}
     links = [(a, b) for a, b, _length in borders(world)] + sea_routes
@@ -150,12 +163,17 @@ def outlines_of(territory):
     return [territory["polygon"], *territory.get("islands", [])]
 
 
+def size_of_world(world):
+    return size_of(world["aspectRatio"], world.get("gridWidth", GRID))
+
+
 def shapes_of(world):
     """The territories' shapes in map units, by id."""
-    aspect = world["aspectRatio"]
+    width, height = size_of_world(world)
 
     def shape(territory):
-        pieces = [Polygon([(x, y / aspect) for x, y in p]) for p in outlines_of(territory)]
+        outlines = outlines_of(territory)
+        pieces = [Polygon([(x * width, y * height) for x, y in each]) for each in outlines]
         return pieces[0] if len(pieces) == 1 else MultiPolygon(pieces)
 
     return {territory["id"]: shape(territory) for territory in world["territories"]}
@@ -168,9 +186,10 @@ def route_lines(world, a, b):
     from each label to a point past the edge.
     """
     (ax, ay), (bx, by) = ((p.x, p.y) for p in (a, b))
-    if not world.get("wraps") or abs(ax - bx) <= 0.5:
+    width, _height = size_of_world(world)
+    if not world.get("wraps") or abs(ax - bx) <= width / 2:
         return [LineString([(ax, ay), (bx, by)])]
-    turn = 1 if ax < bx else -1
+    turn = width if ax < bx else -width
     return [
         LineString([(ax, ay), (bx - turn, by)]),
         LineString([(ax + turn, ay), (bx, by)]),
@@ -179,7 +198,8 @@ def route_lines(world, a, b):
 
 def label_of(world, territory):
     x, y = territory["labelPoint"]
-    return Point(x, y / world["aspectRatio"])
+    width, height = size_of_world(world)
+    return Point(x * width, y * height)
 
 
 NARROW, WIDE = set("fijlrtI'. "), set("mwMW")
@@ -308,7 +328,7 @@ PREVIEW_WIDTH = 900
 
 def to_svg(world):
     """A preview picture. It can also be edited by hand and given to svg2map.py."""
-    width = PREVIEW_WIDTH
+    width = round(PREVIEW_WIDTH * size_of_world(world)[0])
     height = round(width / world["aspectRatio"])
 
     def place(point):
@@ -327,7 +347,9 @@ def to_svg(world):
     ]
     for a, b in world["seaRoutes"]:
         for line in route_lines(world, labels[a], labels[b]):
-            (x1, y1), (x2, y2) = ([f"{width * n:.2f}" for n in end] for end in line.coords)
+            (x1, y1), (x2, y2) = (
+                [f"{PREVIEW_WIDTH * n:.2f}" for n in end] for end in line.coords
+            )
             out.append(f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}"/>')
     out.append("</g>")
 

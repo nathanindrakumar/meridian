@@ -55,6 +55,11 @@ export interface MapDefinition {
   version: number;
   /** Width divided by height. */
   aspectRatio: number;
+  /**
+   * How wide the grid is that the map gets drawn on. Badges and text have the same size on
+   * every grid, so on a wider one they take up less of the map.
+   */
+  gridWidth: number;
   continents: Continent[];
   territories: Territory[];
   /** The neighbour pairs that don't touch, which are drawn as dashed lines. */

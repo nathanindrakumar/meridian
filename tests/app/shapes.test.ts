@@ -107,7 +107,7 @@ describe('sea routes', () => {
 describe.each(MAPS.map((map) => [map.name, map] as const))(
   'placing the dice on %s',
   (_name, map) => {
-    const size: Point = [300, 300 / map.aspectRatio];
+    const size: Point = [map.gridWidth, map.gridWidth / map.aspectRatio];
     const plate: Point = [51, 35];
     const badge = (id: string): Point => {
       const [x, y] = map.territories.find((t) => t.id === id)!.labelPoint;

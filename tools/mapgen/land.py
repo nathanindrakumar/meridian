@@ -14,7 +14,7 @@ import urllib.request
 from pathlib import Path
 
 import shapefile
-from shapely import coverage_clean, coverage_simplify, get_parts, make_valid, transform, union_all
+from shapely import affinity, coverage_clean, coverage_simplify, get_parts, make_valid, union_all
 from shapely.geometry import MultiPolygon, Polygon, shape
 
 import mapfile
@@ -66,15 +66,15 @@ def choose(places, territories, leave_out=()):
 def merge(shapes, seam, detail):
     """Joins the shapes of each territory. `shapes` is a list of them for every name."""
 
-    def past_the_seam(points):
-        # The far east of Russia lies beyond 180 degrees, where longitudes start again.
-        points = points.copy()
-        points[points[:, 0] < seam, 0] += 360
-        return points
+    def past_the_seam(land):
+        # The far east of Russia lies beyond 180 degrees, where longitudes start again. An
+        # island moves as a whole, or one on the seam would stretch right round the world.
+        parts = get_parts(make_valid(land))
+        return [affinity.translate(p, 360 if p.centroid.x < seam else 0) for p in parts]
 
     joined = [
         # Neighbours are a hair apart at times, so grow them a little to join them up.
-        union_all([transform(make_valid(each), past_the_seam).buffer(1e-4) for each in every])
+        union_all([part.buffer(1e-4) for each in every for part in past_the_seam(each)])
         for every in shapes.values()
     ]
     clean = coverage_clean(joined, snapping_distance=SNAP, gap_width=SNAP)

@@ -163,6 +163,20 @@ def test_a_sea_route_can_go_round_the_edge():
     assert ends == [[(0.125, 0.35), (-0.125, 0.35)], [(1.125, 0.35), (0.875, 0.35)]]
 
 
+def test_a_map_can_have_a_wider_grid():
+    settings = small_settings() | {"grid_width": 600, "sea_routes": [["t01", "t04"]], "wraps": True}
+    # Twice as wide as an ordinary map, in the same units. So here t01 is 0.5 across.
+    world = mapfile.build(settings, [box(i / 2, 0.4, (i + 1) / 2, 1) for i in range(4)])
+    mapfile.check(world)
+    assert world["gridWidth"] == 600
+    assert world["territories"][0]["polygon"] == [[0.25, 0.2], [0.25, 0.5], [0, 0.5], [0, 0.2]]
+    assert mapfile.shapes_of(world)["t02"].bounds == (0.5, 0.4, 1, 1)
+    left, right = (Point(x, 0.7) for x in (0.25, 1.75))
+    ends = [list(line.coords) for line in mapfile.route_lines(world, left, right)]
+    assert ends == [[(0.25, 0.7), (-0.25, 0.7)], [(2.25, 0.7), (1.75, 0.7)]]
+    assert "gridWidth" not in mapfile.build(small_settings(), squares())
+
+
 # Each case damages a good map, and names what the error should mention.
 @pytest.mark.parametrize(
     ("damage", "message"),
@@ -384,6 +398,13 @@ def test_reads_shapes_from_a_drawing_program(tmp_path):
     # The 1-unit gap between t01 and t02 is closed, so that they share an exact edge.
     first, second = (Polygon(t["polygon"]) for t in world["territories"][:2])
     assert first.boundary.intersection(second.boundary).length == pytest.approx(0.3, abs=0.01)
+
+
+def test_reads_a_drawing_of_a_map_with_a_wider_grid(tmp_path):
+    squares = "".join(f'<path id="t0{i + 1}" d="M{i * 100} 80 h100 v120 h-100 z"/>' for i in range(4))
+    settings = small_settings() | {"grid_width": 600}
+    shapes = svg2map.read_shapes(drawing(tmp_path, squares), settings)
+    assert shapes[1].bounds == pytest.approx((0.5, 0.4, 1, 1))
 
 
 def test_says_which_territories_are_missing_from_a_drawing(tmp_path):

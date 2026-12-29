@@ -127,5 +127,7 @@ python tools/mapgen/svg2map.py innermere drawing.svg
    | `touch`            | Pairs that need a longer border, because they almost meet in a point                |
    | `apart`            | Pairs that need a wider strait between them. A number after the names says how wide |
    | `evenness`         | 0 keeps the real sizes, and 1 makes every territory equally large                   |
+   | `center`           | The middle of the map, in degrees. Without it, you get a flat map of the world      |
+   | `grid_width = 450` | Gives a wide map more room, by drawing its badges and names smaller                 |
 
 4. Then follow steps 4 and 5 above.

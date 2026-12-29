@@ -8,9 +8,6 @@ import { nearestTo, targetsFor } from './taps';
 import { useReplay } from './useReplay';
 import { ZoomArea } from './ZoomArea';
 
-/** The map is drawn on a grid this wide, then stretched to fit the screen. */
-const WIDTH = 300;
-
 /** How far a tap can miss a territory's label and still count, in screen pixels. */
 const TAP_REACH = 30;
 
@@ -19,7 +16,9 @@ export function MapView({ game }: { game: GameState }) {
   const { selection, battle, refusal, tap, clearSelection, skipBotTurn } = useGameStore();
   const replay = useReplay(battle);
   const map = getMap(game.mapId);
-  const height = WIDTH / map.aspectRatio;
+  // The map is drawn on a grid of this size, then stretched to fit the screen.
+  const width = map.gridWidth;
+  const height = width / map.aspectRatio;
 
   const botTurn = isBotTurn(game);
   const targets = botTurn ? new Set() : targetsFor(game, selection.from);
@@ -27,7 +26,7 @@ export function MapView({ game }: { game: GameState }) {
   const choosing = targets.size > 0;
 
   /** Turns a position from the map file, from 0 to 1, into one on the grid. */
-  const place = ([x, y]: Point): Point => [x * WIDTH, y * height];
+  const place = ([x, y]: Point): Point => [x * width, y * height];
 
   // useMemo keeps the answer until something in the list changes, like lru_cache in
   // Python. The borders depend only on the map, so they are worked out once per game.
@@ -35,11 +34,11 @@ export function MapView({ game }: { game: GameState }) {
     () =>
       continentBorders(map)
         .map(([[x1, y1], [x2, y2]]) => {
-          const [left, right] = [x1 * WIDTH, x2 * WIDTH];
+          const [left, right] = [x1 * width, x2 * width];
           return `M${left} ${y1 * height}L${right} ${y2 * height}`;
         })
         .join(''),
-    [map, height],
+    [map, width, height],
   );
 
   const pointOf = (id: string): Point =>
@@ -90,7 +89,7 @@ export function MapView({ game }: { game: GameState }) {
 
   return (
     <ZoomArea
-      width={WIDTH}
+      width={width}
       height={height}
       // Taps on a territory also reach the map underneath it, unless they are stopped there.
       onClick={botTurn ? skipBotTurn : tapSea}
@@ -187,7 +186,7 @@ export function MapView({ game }: { game: GameState }) {
             game={game}
             from={badgeOf(battle.from)}
             to={badgeOf(battle.to)}
-            size={[WIDTH, height]}
+            size={[width, height]}
           />
         )}
       </g>
