@@ -321,6 +321,7 @@ Player colours come from the Okabe-Ito colourblind-safe set. Owned territories u
 - Fortify: tap the source, and reachable territories highlight. Tap the destination, set the slider and confirm, which ends the turn. Until then, tapping Attack in the phase bar goes back to attacking.
 - Tapping the sea clears the selection.
 - Territory names stay off the map until they are useful, to keep it uncluttered. They show on the selected territory and, when attacking or fortifying, on everywhere it can go. Continent names and bonuses always show, and the panel names whatever is selected.
+- On a wide map, continent names are in one row above the land and one below it. While the map is zoomed in, each name slides along its row, so that it stays on the screen as long as some of its continent does.
 
 **Phone web details**
 

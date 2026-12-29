@@ -82,12 +82,16 @@ describe.each(named(MAPS))('%s', (_name, map) => {
   });
 
   it('has a way into every continent from at least two others', () => {
+    // Except that Oceania can only be reached from Asia, which was a choice.
+    const corner = map.id === 'earth' ? 'oceania' : null;
     const continentOf = new Map(map.territories.map((t) => [t.id, t.continent]));
     for (const { id } of map.continents) {
       const around = map.territories
         .filter((t) => t.continent === id)
         .flatMap((t) => t.neighbors.map((neighbor) => continentOf.get(neighbor)));
-      expect(new Set(around.filter((other) => other !== id)).size).toBeGreaterThan(1);
+      const others = new Set(around.filter((other) => other !== id));
+      if (id === corner) expect([...others]).toEqual(['asia']);
+      else expect(others.size).toBeGreaterThan(1);
     }
   });
 });

@@ -7,8 +7,17 @@ import {
   type ReactNode,
 } from 'react';
 import type { Point } from '../core';
+import { OnScreen } from './continentNames';
 import { useFollow, type Move } from './useFollow';
-import { fillView, keepOnMap, moveView, viewBox, WHOLE_MAP, type View } from './zoom';
+import {
+  fillView,
+  keepOnMap,
+  moveView,
+  stretchOnScreen,
+  viewBox,
+  WHOLE_MAP,
+  type View,
+} from './zoom';
 
 /** How far a finger has to move, in screen pixels, before a tap becomes a drag. */
 const DRAG_DISTANCE = 8;
@@ -82,17 +91,22 @@ export function ZoomArea({
     return { left, top, pixels };
   };
 
-  // A ResizeObserver calls a function when an element gets another size, and once at the
-  // start. The function that the effect returns stops it when the map leaves the screen.
+  // A layout effect runs before the browser draws anything. So this measures the space for
+  // the map right away, or a wide map would show whole for a moment before it zooms in.
+  //
+  // After that, a ResizeObserver calls the function whenever the space changes. What the
+  // effect returns stops it when the map leaves the screen.
   useLayoutEffect(() => {
-    if (!svg.current) return;
-    const observer = new ResizeObserver(([entry]) => {
-      if (!entry) return;
-      const { width: across, height: down } = entry.contentRect;
+    const map = svg.current;
+    if (!map) return;
+    const measureFrame = () => {
+      const { width: across, height: down } = map.getBoundingClientRect();
       const pixels = Math.min(across / width, down / height);
       if (pixels > 0) setFrame([across / pixels, down / pixels]);
-    });
-    observer.observe(svg.current);
+    };
+    measureFrame();
+    const observer = new ResizeObserver(measureFrame);
+    observer.observe(map);
     return () => observer.disconnect();
   }, [width, height]);
 
@@ -157,7 +171,7 @@ export function ZoomArea({
         }}
         onClick={onClick}
       >
-        {children}
+        <OnScreen value={stretchOnScreen(view, size, frame)}>{children}</OnScreen>
       </svg>
       {view.scale > 1 ? (
         <button

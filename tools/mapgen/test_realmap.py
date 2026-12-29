@@ -321,6 +321,14 @@ def test_labels_keep_sea_routes_off_other_land():
     assert not crosses(realmap.place_labels(islands, names, [], SIZE, [(0, 2)]))
 
 
+def test_labels_keep_clear_of_a_row_where_names_slide():
+    land = [[box(0.1, 0.2, 0.5, 0.6)], [box(0.5, 0.2, 0.9, 0.6)]]
+    # A badge reaches from 13 above its label to 10 below the middle, and a name to 16 below.
+    for row in (0.3, 0.4, 0.5):
+        for _, y in realmap.place_labels(land, ["Sahara", "Nile"], [], SIZE, rows=[row]):
+            assert y + 16 / 300 < row - 4 / 300 or y - 13 / 300 > row + 4 / 300
+
+
 def test_names_stay_on_the_map():
     coast, inland = [box(0, 0.3, 0.12, 0.5)], [box(0.12, 0.3, 0.4, 0.5)]
     labels = realmap.place_labels([coast, inland], ["Balochistan", "Sindh"], [], SIZE)
