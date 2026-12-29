@@ -1,4 +1,5 @@
 import {
+  useLayoutEffect,
   useRef,
   useState,
   type MouseEvent,
@@ -6,7 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { Point } from '../core';
-import { moveView, viewBox, WHOLE_MAP } from './zoom';
+import { fillView, keepOnMap, moveView, viewBox, WHOLE_MAP, type View } from './zoom';
 
 /** How far a finger has to move, in screen pixels, before a tap becomes a drag. */
 const DRAG_DISTANCE = 8;
@@ -17,6 +18,8 @@ const DRAG_ECHO = 350;
 interface Props {
   width: number;
   height: number;
+  /** Whether to start zoomed in, so that the map fills the screen's height. */
+  startFilled: boolean;
   onClick: (event: MouseEvent<SVGSVGElement>) => void;
   /** What to draw: whatever is written between <ZoomArea> and </ZoomArea>. */
   children: ReactNode;
@@ -28,8 +31,15 @@ interface Props {
  * The zoom is kept here and not in MapView, because React redraws the component whose
  * state changes. This way a pinch only changes viewBox, and not the 40 territories.
  */
-export function ZoomArea({ width, height, onClick, children }: Props) {
-  const [view, setView] = useState(WHOLE_MAP);
+export function ZoomArea({ width, height, startFilled, onClick, children }: Props) {
+  const size: Point = [width, height];
+  /** What fits on the screen while the whole map is showing. See keepOnMap. */
+  const [frame, setFrame] = useState(size);
+  /** The view that someone chose, or null until they do. */
+  const [chosen, setChosen] = useState<View | null>(null);
+  const start = startFilled ? fillView(size, frame) : WHOLE_MAP;
+  // The space for the map can change, for example when Safari hides its toolbars.
+  const view = keepOnMap(chosen ?? start, size, frame);
 
   // useRef also remembers a value between redraws, but changing it doesn't cause one.
   const svg = useRef<SVGSVGElement>(null);
@@ -47,6 +57,20 @@ export function ZoomArea({ width, height, onClick, children }: Props) {
     const top = box.top + (box.height - height * pixels) / 2;
     return { left, top, pixels };
   };
+
+  // A ResizeObserver calls a function when an element gets another size, and once at the
+  // start. The function that the effect returns stops it when the map leaves the screen.
+  useLayoutEffect(() => {
+    if (!svg.current) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return;
+      const { width: across, height: down } = entry.contentRect;
+      const pixels = Math.min(across / width, down / height);
+      if (pixels > 0) setFrame([across / pixels, down / pixels]);
+    });
+    observer.observe(svg.current);
+    return () => observer.disconnect();
+  }, [width, height]);
 
   /** Where a finger is, in the map's units, as if the whole map were showing. */
   const locate = (event: PointerEvent): Point => {
@@ -76,7 +100,8 @@ export function ZoomArea({ width, height, onClick, children }: Props) {
     const before = [...fingers.current.values()];
     fingers.current.set(event.pointerId, now);
     const after = [...fingers.current.values()];
-    setView((old) => moveView(old, before, after, [width, height]));
+    // `old` is null for the first move, which begins at the start.
+    setChosen((old) => moveView(old ?? start, before, after, size, frame));
   };
 
   const release = (event: PointerEvent) => {
@@ -89,7 +114,7 @@ export function ZoomArea({ width, height, onClick, children }: Props) {
       <svg
         ref={svg}
         className="map"
-        viewBox={viewBox(view, [width, height])}
+        viewBox={viewBox(view, size)}
         onPointerDown={press}
         onPointerMove={move}
         onPointerUp={release}
@@ -102,10 +127,16 @@ export function ZoomArea({ width, height, onClick, children }: Props) {
       >
         {children}
       </svg>
-      {view.scale > 1 && (
-        <button className="whole-map" onClick={() => setView(WHOLE_MAP)}>
+      {view.scale > 1 ? (
+        <button className="zoom-button" onClick={() => setChosen(WHOLE_MAP)}>
           Whole map
         </button>
+      ) : (
+        start.scale > 1 && (
+          <button className="zoom-button" onClick={() => setChosen(null)}>
+            Zoom in
+          </button>
+        )
       )}
     </div>
   );

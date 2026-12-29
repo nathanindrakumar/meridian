@@ -218,6 +218,8 @@ for (const name of [
     await page.emulateMedia({ colorScheme: 'dark' });
     await shot('dark');
     await expectReadableNames(page);
+    // A wide map starts zoomed in, with some of the territories off the screen.
+    if (name === 'Earth') await tap(page, 'Whole map');
 
     const round = async () => (await saved(page)).game.round;
     const first = await round();

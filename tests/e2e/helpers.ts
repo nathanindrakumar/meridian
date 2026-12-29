@@ -20,6 +20,12 @@ export async function screenshot(
   await page.screenshot({ path, animations });
 }
 
+/** Turns the phone on its side, or back again. */
+export async function turnPhone(page: Page): Promise<void> {
+  const { width, height } = page.viewportSize()!;
+  await page.setViewportSize({ width: height, height: width });
+}
+
 export const phase = (page: Page) => page.getByTestId('phase');
 /** The button in the phase bar that leads to the next phase, or ends the turn. */
 export const nextStep = (page: Page) =>

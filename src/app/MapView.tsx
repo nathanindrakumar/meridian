@@ -2,10 +2,11 @@ import { useMemo, type MouseEvent } from 'react';
 import { getMap, type GameState, type Point, type Territory } from '../core';
 import { BattleEffects } from './BattleEffects';
 import { territoryLabel } from './describe';
-import { continentBorders, pathOf, routeLines } from './shapes';
+import { continentBorders, isWide, pathOf, routeLines } from './shapes';
 import { isBotTurn, useGameStore } from './store';
 import { nearestTo, targetsFor } from './taps';
 import { useReplay } from './useReplay';
+import { useSideways } from './useSideways';
 import { ZoomArea } from './ZoomArea';
 
 /** How far a tap can miss a territory's label and still count, in screen pixels. */
@@ -15,6 +16,7 @@ const TAP_REACH = 30;
 export function MapView({ game }: { game: GameState }) {
   const { selection, battle, refusal, tap, clearSelection, skipBotTurn } = useGameStore();
   const replay = useReplay(battle);
+  const sideways = useSideways();
   const map = getMap(game.mapId);
   // The map is drawn on a grid of this size, then stretched to fit the screen.
   const width = map.gridWidth;
@@ -89,8 +91,12 @@ export function MapView({ game }: { game: GameState }) {
 
   return (
     <ZoomArea
+      // With another key, React starts again with a new one. So turning the phone forgets
+      // any zoom, which was for a screen of another shape.
+      key={sideways ? 'sideways' : 'upright'}
       width={width}
       height={height}
+      startFilled={!sideways && isWide(map)}
       // Taps on a territory also reach the map underneath it, unless they are stopped there.
       onClick={botTurn ? skipBotTurn : tapSea}
     >

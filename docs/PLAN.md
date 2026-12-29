@@ -191,7 +191,8 @@ v1 ships one original fictional map of 36–42 territories in 6 continents, stor
 
 **Design targets**
 
-- Portrait aspect ratio of about 3:4, so the whole map fits on screen. Pinch-zoom goes up to 3×. Earth is the exception: it is 3:2, because a world map only looks right when it is wide.
+- Portrait aspect ratio of about 3:4, so the whole map fits on screen. Pinch-zoom goes up to 3×. Earth is the exception: it is about 5:3, because a world map only looks right when it is wide. Its shapes stay close to the real ones, and only the smallest territories are made larger.
+- A wide map is best with the phone on its side, which shows all of it. Upright, it starts zoomed in, so that it fills the height, and you drag it sideways. A button switches between that and the whole map.
 - Continents of 4–12 territories. Bonuses start at roughly the number of border territories, then get tuned with the simulator.
 - Taps must be forgiving: if a tap misses every polygon, select the territory whose label point is nearest, within 30 px.
 - Sea routes between non-touching territories are drawn as thin dashed lines.
@@ -256,7 +257,7 @@ Coordinates run 0–1 across the map's width and height.
 
 - `islands` on a territory: a list of polygons, for any land apart from the main `polygon`. The label is always on the main one.
 - `wraps` on a map: `true` if its left edge meets its right one, as on a globe. A sea route then goes round the edge when that is shorter.
-- `gridWidth` on a map: how wide the grid is that it gets drawn on, 300 unless it says otherwise. Badges and text have the same size on every grid, so a wide map like Earth, at 450, has room for them.
+- `gridWidth` on a map: how wide the grid is that it gets drawn on, 300 unless it says otherwise. Badges and text have the same size on every grid, so a wide map like Earth, at 600, has room for them.
 
 **Generator (`tools/mapgen`, Python with numpy, scipy and shapely)**
 
@@ -285,7 +286,7 @@ A second script, `svg2map.py`, converts a hand-drawn SVG (one path per territory
 
 ## Visual and interaction design
 
-The look is calm and flat: a warm neutral board where player colours are the only saturated element, armies shown as numbers in circles, and every action reachable with one thumb in portrait.
+The look is calm and flat: a warm neutral board where player colours are the only saturated element, armies shown as numbers in circles, and every action reachable with one thumb in portrait. With the phone on its side, the map takes the whole height, and the players and controls sit in a column on the right.
 
 **Palette**
 

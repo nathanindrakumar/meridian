@@ -1,6 +1,9 @@
 /** Works out where to draw extra things on the map. It knows nothing about React. */
 import type { MapDefinition, Point, Territory, TerritoryId } from '../core';
 
+/** Whether a map is so wide that it only fits an upright phone if it is small. */
+export const isWide = (map: MapDefinition) => map.aspectRatio > 1;
+
 /** Every outline of a territory: its main piece of land, and then any other islands. */
 const outlinesOf = ({ polygon, islands }: Territory): Point[][] => [polygon, ...islands];
 

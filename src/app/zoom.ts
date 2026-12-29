@@ -15,6 +15,33 @@ const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), max);
 
 /**
+ * Slides the view back over the map, if some of the screen would be left empty.
+ *
+ * `frame` is how much fits on the screen while the whole map is showing: the map itself, and
+ * the gap that is left on two of its sides. It is in the map's own units, like everything
+ * here. Where the screen has room to spare, the map goes in the middle.
+ */
+export function keepOnMap({ x, y, scale }: View, size: Point, frame: Point): View {
+  const along = (axis: 0 | 1, start: number) => {
+    const shown = frame[axis] / scale;
+    const inView = size[axis] / scale;
+    const middle =
+      shown >= size[axis]
+        ? size[axis] / 2
+        : clamp(start + inView / 2, shown / 2, size[axis] - shown / 2);
+    return middle - inView / 2;
+  };
+  return { x: along(0, x), y: along(1, y), scale };
+}
+
+/** The middle of the map, just large enough to leave no gap on any side. */
+export function fillView(size: Point, frame: Point): View {
+  const scale = clamp(Math.max(frame[0] / size[0], frame[1] / size[1]), 1, MAX_ZOOM);
+  const [x, y] = [(size[0] - size[0] / scale) / 2, (size[1] - size[1] / scale) / 2];
+  return { x, y, scale };
+}
+
+/**
  * Moves the view along with one or two fingers, so that the map sticks to them.
  *
  * `before` and `after` hold the same fingers in the same order. Their positions are in
@@ -24,7 +51,8 @@ export function moveView(
   view: View,
   before: Point[],
   after: Point[],
-  [width, height]: Point,
+  size: Point,
+  frame = size,
 ): View {
   const [x1, y1] = middle(before);
   const [x2, y2] = middle(after);
@@ -35,11 +63,7 @@ export function moveView(
   // The spot on the map under the fingers has to be under them again afterwards.
   const x = view.x + x1 / view.scale - x2 / scale;
   const y = view.y + y1 / view.scale - y2 / scale;
-  return {
-    x: clamp(x, 0, width - width / scale),
-    y: clamp(y, 0, height - height / scale),
-    scale,
-  };
+  return keepOnMap({ x, y, scale }, size, frame);
 }
 
 /** The view as SVG's viewBox attribute, which picks the part of a drawing to show. */

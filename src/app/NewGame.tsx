@@ -3,6 +3,7 @@ import { getMap, STANDARD_MAP, type PlayerColor } from '../core';
 import { ChooseMap } from './ChooseMap';
 import { Confirm, ScreenHeader, Toggle } from './controls';
 import { MapPreview } from './MapPreview';
+import { isWide } from './shapes';
 import {
   addSeat,
   changeSeat,
@@ -69,6 +70,11 @@ export function NewGame() {
         </span>
         <span>Change</span>
       </button>
+      {isWide(map) && (
+        <p>
+          {map.name} is best with your phone on its side. Upright, it starts zoomed in.
+        </p>
+      )}
 
       <h2>Players</h2>
       <ul className="seats">

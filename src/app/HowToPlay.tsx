@@ -68,6 +68,10 @@ export function HowToPlay() {
       <h2>Handy to know</h2>
       <ul>
         <li>Tap any territory to see its name. Pinch the map to zoom in.</li>
+        <li>
+          Turn your phone on its side for a wide map like Earth. If the game doesn’t turn
+          with it, switch off the rotation lock in Control Centre.
+        </li>
         <li>Tap the map to skip a bot’s turn, or make bots faster in Settings.</li>
         <li>The game saves itself after every move.</li>
         <li>
