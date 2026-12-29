@@ -191,7 +191,9 @@ test('the names of continents stay on the screen while Earth is zoomed in', asyn
   await tap(page, 'Whole map');
   await expect.poll(async () => (await check()).length).toBe(6);
   await turnPhone(page);
-  await expect.poll(async () => (await check()).length).toBe(6);
+  // Sideways, there is nothing to zoom. Wait for that, or the browser may miss the turn.
+  await expect(page.getByRole('button', { name: 'Zoom in' })).toHaveCount(0);
+  expect((await check()).length).toBe(6);
   await turnPhone(page);
   await expect(page.getByRole('button', { name: 'Whole map' })).toBeVisible();
   await check();

@@ -740,7 +740,8 @@ dialog .buttons button {
 .zoom-button {
   position: absolute;
   right: 8px;
-  bottom: 4px;
+  /* As low as it goes, to stay clear of the continents' names on a small phone. */
+  bottom: 0;
   background: var(--text);
   color: var(--background);
   font-size: 0.875rem;
