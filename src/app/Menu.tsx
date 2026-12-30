@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Confirm } from './controls';
 import { QUICK_START, toSeats } from './seats';
+import { useOnline } from './online';
 import { timeAgo } from './save';
 import { randomSeed, useGameStore } from './store';
 import { useUpdate } from './update';
@@ -8,6 +9,7 @@ import { useUpdate } from './update';
 /** The first screen: carry on, start a game, or change the settings. */
 export function Menu() {
   const { game, savedAt, saveProblem, show, resume, startGame } = useGameStore();
+  const { seat, rejoin } = useOnline();
   const applyUpdate = useUpdate((store) => store.apply);
   const [asking, setAsking] = useState(false);
   // The time when the menu opened. A function here runs once, and not at every redraw.
@@ -48,6 +50,18 @@ export function Menu() {
         Quick start
       </button>
       <button onClick={() => show('newGame')}>New game</button>
+      <button onClick={() => show('online')}>Play online</button>
+      {seat && (
+        <button
+          onClick={() => {
+            // It says "Joining…" there until the game arrives.
+            show('online');
+            rejoin();
+          }}
+        >
+          Back to online game {seat.code}
+        </button>
+      )}
       <button onClick={() => show('howToPlay')}>How to play</button>
       <button onClick={() => show('settings')}>Settings</button>
       {/* Only offered here, so that an update never interrupts a game. */}
@@ -56,7 +70,7 @@ export function Menu() {
           Update available. Tap to reload.
         </button>
       )}
-      <small>No data is collected.</small>
+      <small>No accounts, ads or tracking.</small>
 
       {asking && (
         <Confirm action="Start" onConfirm={quickStart} onCancel={() => setAsking(false)}>

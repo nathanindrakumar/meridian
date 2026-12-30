@@ -1,8 +1,9 @@
 # Meridian
 
-An offline strategy game of territory and conquest, played in the browser on iPhone.
-**[Play it here](https://meridian.nathan-indrakumar.workers.dev)**, against bots or with
-friends on one phone. No data is collected.
+A strategy game of territory and conquest, played in the browser on iPhone.
+**[Play it here](https://meridian.nathan-indrakumar.workers.dev)**: offline against bots or
+with friends on one phone, or online with friends on their own phones. No accounts, ads or
+tracking.
 
 [docs/PLAN.md](docs/PLAN.md) has the full plan, including the iOS app that comes next.
 
@@ -12,6 +13,7 @@ friends on one phone. No data is collected.
 | ----------------------- | ---------------------------------------------------------- |
 | `npm install`           | Installs the packages. Needs Node 22.                      |
 | `npm run dev`           | Runs the app locally and reloads it as you edit.           |
+| `npm run dev:server`    | Runs the server for online games locally. See below.       |
 | `npm run check`         | Type check, lint, formatting and unit tests.               |
 | `npm run build`         | Builds the live site into `dist/`.                         |
 | `npm run e2e`           | Opens the built app in iPhone-sized browsers and tests it. |
@@ -29,6 +31,24 @@ game in progress is saved after every move, and stays on that phone only.
 Offline play works in a build (`npm run build`, then `npm run preview`) but not in
 `npm run dev`. All the icons are drawn from
 [one SVG](tools/icons/icon.svg) by `node tools/icons/render.mjs`.
+
+## Playing online
+
+One player taps **Play online**, creates a game and sends friends the link or the code.
+Games are private, and there are no accounts. The server keeps a game, with the names that
+were typed in, until a day after its last move.
+
+The server is a [Cloudflare Worker](src/server/index.ts) with one
+[Durable Object](src/server/GameRoom.ts) per game. It is deployed together with the site,
+and every preview link gets a separate one. To try it on your own computer:
+
+```bash
+npm run build        # The server also needs the built site.
+npm run dev:server   # Leave this running, and open http://localhost:8787
+```
+
+To see changes to the app as you make them, also run `npm run dev` in a second terminal and
+open its address instead. It passes everything online on to the server.
 
 ## Simulator
 

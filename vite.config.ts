@@ -3,6 +3,8 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  // Online games need the server too. Start it next to this one: npm run dev:server
+  server: { proxy: { '/api': { target: 'http://localhost:8787', ws: true } } },
   plugins: [
     react(),
     // Writes the web app manifest and the service worker: what makes the site install to

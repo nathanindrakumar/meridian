@@ -18,9 +18,10 @@ export default defineConfig([
   },
 
   // The game core must stay pure: no React, no browser, no Node, no hidden randomness.
+  // So must src/online, which runs both on the phones and on the server.
   // tests/core/boundaries.test.ts checks that these rules work.
   {
-    files: ['src/core/**/*.ts'],
+    files: ['src/core/**/*.ts', 'src/online/**/*.ts'],
     rules: {
       'no-restricted-globals': ['error', ...Object.keys(globals.browser)],
       'no-restricted-properties': [
@@ -37,10 +38,13 @@ export default defineConfig([
           patterns: [
             {
               regex: '^(react|react-dom|zustand)(/|$)',
-              message: 'src/core must not depend on the UI.',
+              message: 'This code must not depend on the UI.',
             },
-            { regex: '(^|/)app(/|$)', message: 'src/core must not import from src/app.' },
-            { regex: '^node:', message: 'src/core also runs in the browser.' },
+            {
+              regex: '(^|/)(app|server)(/|$)',
+              message: 'This code must not import from src/app or src/server.',
+            },
+            { regex: '^node:', message: 'This code also runs in the browser.' },
           ],
         },
       ],

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { legalActions, type Action, type GameState, type Phase } from '../../core';
 import { Confirm } from '../controls';
 import { useSettings } from '../settings';
-import { isBotTurn, useGameStore } from '../store';
+import { isWatching, useGameStore } from '../store';
 
 const STEPS = ['Reinforce', 'Attack', 'Fortify', 'End turn'];
 
@@ -24,12 +24,13 @@ const STEP_OF: Record<Phase, number> = {
  */
 export function PhaseBar({ game }: { game: GameState }) {
   const { act, selection } = useGameStore();
+  const watching = useGameStore(isWatching);
   const confirmFirst = useSettings((store) => store.confirmEndPhase);
   const [asking, setAsking] = useState(false);
 
   const { phase, currentPlayer: player } = game;
   const current = STEP_OF[phase];
-  const playing = phase !== 'gameOver' && !isBotTurn(game);
+  const playing = phase !== 'gameOver' && !watching;
   const moves = playing ? legalActions(game) : [];
   const can = (type: Action['type']) => moves.some((move) => move.type === type);
 

@@ -14,11 +14,15 @@ import {
   RuleError,
   STANDARD_MAP,
   type Action,
+  type GameEvent,
   type GameState,
+  type PlayerColor,
   type RuleSet,
   type Seat,
   type TerritoryId,
 } from '../core';
+import type { Step } from '../online/protocol';
+import { applyChanges } from '../online/view';
 import { battleFrom, type Battle } from './battle';
 import { botMoveFrom, type BotMove } from './botMove';
 import { describeEvents } from './describe';
@@ -28,7 +32,28 @@ import { useSettings } from './settings';
 import { NOTHING, tapTerritory, type Selection } from './taps';
 
 /** Which screen is showing. */
-export type Screen = 'menu' | 'newGame' | 'howToPlay' | 'settings' | 'game';
+export type Screen =
+  | 'menu'
+  | 'newGame'
+  | 'howToPlay'
+  | 'settings'
+  | 'game'
+  // Playing with friends on their own phones.
+  | 'online'
+  | 'newOnlineGame'
+  | 'lobby';
+
+/**
+ * An online game's connection to the server, as far as this store needs to know. There the
+ * server applies the rules, so this store sends actions away and shows what comes back.
+ */
+export interface Remote {
+  /** Which player you are. */
+  me: PlayerColor;
+  send: (action: Action) => void;
+  /** Closes the connection. */
+  leave: () => void;
+}
 
 export interface NewGame {
   seats: Seat[];
@@ -62,6 +87,11 @@ interface GameStore {
    */
   refusal: { id: number; territory: TerritoryId } | null;
 
+  /** Null for a game on this phone. */
+  remote: Remote | null;
+  /** Moves in an online game that have arrived but haven't been shown yet, oldest first. */
+  queue: Step[];
+
   show: (screen: Screen) => void;
   startGame: (options: NewGame) => void;
   /** Loads the saved game when the app opens, ready to resume. */
@@ -79,6 +109,13 @@ interface GameStore {
   playBotMove: () => void;
   /** Plays the rest of this bot's turn at once, or of the game if no human is left. */
   skipBotTurn: () => void;
+
+  /** Shows an online game as it is right now. */
+  showRemote: (game: GameState, remote: Remote) => void;
+  /** Takes in new moves of the online game. */
+  receive: (steps: Step[]) => void;
+  /** Shows the next move that is waiting in `queue`. */
+  playStep: () => void;
 }
 
 const LOG_LENGTH = 30;
@@ -94,13 +131,31 @@ export function isBotTurn(game: GameState): boolean {
   return game.phase !== 'gameOver' && game.players[game.currentPlayer]?.kind === 'ai';
 }
 
+/** Whether there is nothing for you to do but watch: a bot plays, or a friend online. */
+export function isWatching({
+  game,
+  remote,
+  queue,
+}: Pick<GameStore, 'game' | 'remote' | 'queue'>): boolean {
+  if (!game || game.phase === 'gameOver') return false;
+  if (!remote) return isBotTurn(game);
+  // Even if it is your turn on the server, first see what the others did.
+  return queue.length > 0 || game.players[game.currentPlayer]?.color !== remote.me;
+}
+
 /** Whether any human is still in the game. */
 export function humanIsPlaying(game: GameState): boolean {
   return game.players.some((player) => player.kind === 'human' && player.alive);
 }
 
 /** Whether the phone has to be passed on before the current player can start. */
-export function isHandoff({ game, holder }: Pick<GameStore, 'game' | 'holder'>): boolean {
+export function isHandoff({
+  game,
+  holder,
+  remote,
+}: Pick<GameStore, 'game' | 'holder' | 'remote'>): boolean {
+  // Online, everyone has a phone of their own.
+  if (remote) return false;
   // Setting up hands round the table one army at a time, and nobody has cards to hide.
   if (!game || game.phase === 'setup' || game.phase === 'gameOver') return false;
   const people = game.players.filter((player) => player.kind === 'human').length;
@@ -145,13 +200,24 @@ function advance(
   action: Action,
 ): Progress {
   const { state, events } = applyAction(game, action);
+  return progress(game, state, events, action, { log, battle });
+}
+
+/** What changes in the store when an action turns `before` into `after`. */
+function progress(
+  before: GameState,
+  after: GameState,
+  events: GameEvent[],
+  action: Action,
+  { log, battle }: Pick<Progress, 'log' | 'battle'>,
+): Progress {
   return {
-    game: state,
+    game: after,
     savedAt: Date.now(),
-    log: [...log, ...describeEvents(game, events)].slice(-LOG_LENGTH),
-    selection: selectAfter(game, state, action),
+    log: [...log, ...describeEvents(before, events)].slice(-LOG_LENGTH),
+    selection: selectAfter(before, after, action),
     // Between battles, keep the last one, so that its animation can finish.
-    battle: battleFrom(game, events) ?? battle,
+    battle: battleFrom(before, events) ?? battle,
   };
 }
 
@@ -176,6 +242,8 @@ const EMPTY = {
   saveProblem: false,
   holder: null,
   log: [],
+  remote: null,
+  queue: [],
 };
 
 // create() makes the store. `set` changes some of its fields and `get` reads them.
@@ -184,8 +252,14 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   screen: 'menu',
 
   show: (screen) => {
+    const { game, remote, restore } = get();
     // A finished game has nothing left to resume.
-    if (get().game?.phase === 'gameOver') set(EMPTY);
+    if (remote || game?.phase === 'gameOver') set(EMPTY);
+    if (remote) {
+      remote.leave();
+      // The game on this phone made way for the online one, and comes back now.
+      restore();
+    }
     set({ screen });
   },
 
@@ -206,8 +280,12 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   ready: () => set({ holder: get().game?.currentPlayer ?? null }),
 
   act: (action) => {
-    const { game } = get();
-    if (!game || isBotTurn(game) || isHandoff(get())) return;
+    const { game, remote } = get();
+    if (!game || isWatching(get()) || isHandoff(get())) return;
+    if (remote) {
+      remote.send(action);
+      return;
+    }
     try {
       let next = advance(game, get(), action);
       // Go straight on to the attack, unless the player wants the chance to undo.
@@ -227,7 +305,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
 
   tap: (id) => {
     const { game, selection, refusal, act } = get();
-    if (!game || isBotTurn(game) || isHandoff(get())) return;
+    if (!game || isWatching(get()) || isHandoff(get())) return;
     const result = tapTerritory(game, selection, id);
     set({
       selection: result.selection,
@@ -249,8 +327,18 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   },
 
   skipBotTurn: () => {
-    const { game } = get();
+    const { game, remote } = get();
     if (!game || !isBotTurn(game)) return;
+    if (remote) {
+      const bot = game.currentPlayer;
+      while (get().queue.length > 0) {
+        get().playStep();
+        const { game: now } = get();
+        if (now && humanIsPlaying(now) && now.currentPlayer !== bot) break;
+      }
+      set({ battle: null, botMove: null });
+      return;
+    }
     // Works on a local copy, so that the screen is redrawn once and not for every move.
     const bot = game.currentPlayer;
     let next: Progress = get();
@@ -264,11 +352,47 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     // There is no time to watch the moves, so leave them out.
     set({ ...next, battle: null, botMove: null });
   },
+
+  showRemote: (game, remote) => set({ ...EMPTY, screen: 'game', game, remote }),
+
+  receive: (steps) => {
+    set({ queue: [...get().queue, ...steps] });
+    // Your own moves show at once. The Game component sets the pace for the others.
+    for (;;) {
+      const { game, remote, queue } = get();
+      const [next] = queue;
+      if (!next || !game || !remote) return;
+      if (game.players[next.action.player]?.color !== remote.me) return;
+      get().playStep();
+    }
+  },
+
+  playStep: () => {
+    const { game, remote, queue, log, battle, botMove } = get();
+    const [step, ...rest] = queue;
+    if (!game || !remote || !step) return;
+    const { action, events, changes } = step;
+    const after = applyChanges(game, changes);
+    const isMine = game.players[action.player]?.color === remote.me;
+    set({
+      ...progress(game, after, events, action, { log, battle }),
+      queue: rest,
+      botMove: isMine ? null : (botMoveFrom(game, action) ?? botMove),
+      refusal: null,
+    });
+    if (!isMine) return;
+    haptic(after.phase === 'occupy' ? 'conquered' : 'tap');
+    const { undoPlacements } = useSettings.getState();
+    if (!undoPlacements && isDonePlacing(after)) {
+      remote.send({ type: 'endPhase', player: action.player });
+    }
+  },
 }));
 
-// Autosave: runs after every change to the store, wherever it came from.
-useGameStore.subscribe(({ game, savedAt, log }, before) => {
-  if (!game || game === before.game) return;
+// Autosave: runs after every change to the store, wherever it came from. The server keeps
+// the online games.
+useGameStore.subscribe(({ game, savedAt, log, remote }, before) => {
+  if (!game || game === before.game || remote) return;
   if (game.phase === 'gameOver') clearSave();
   else writeSave({ savedAt, game, log });
 });

@@ -14,5 +14,5 @@ export { RuleError, type RuleErrorCode } from './errors';
 export { legalActions } from './legal';
 export { getMap, MAPS, parseMap, STANDARD_MAP } from './map';
 export { DEFAULT_RULES } from './rules';
-export { createGame, SCHEMA_VERSION, type NewGameOptions } from './setup';
+export { COLORS, createGame, reseed, SCHEMA_VERSION, type NewGameOptions } from './setup';
 export type * from './types';

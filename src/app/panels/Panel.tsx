@@ -1,5 +1,6 @@
 import type { GameState } from '../../core';
-import { humanIsPlaying, isBotTurn, useGameStore } from '../store';
+import { useOnline } from '../online';
+import { humanIsPlaying, isBotTurn, isWatching, useGameStore } from '../store';
 import { AttackPanel } from './AttackPanel';
 import { FortifyPanel } from './FortifyPanel';
 import { OccupyPanel } from './OccupyPanel';
@@ -9,19 +10,25 @@ import { ReinforcePanel } from './ReinforcePanel';
 /** The bottom of the screen: whatever the player needs right now. */
 export function Panel({ game }: { game: GameState }) {
   const log = useGameStore((store) => store.log);
-  const botTurn = isBotTurn(game);
+  const watching = useGameStore(isWatching);
   return (
     // The current player's colour marks the phase.
     <section className={`panel ${game.players[game.currentPlayer]?.color ?? ''}`}>
       <PhaseBar game={game} />
       <div className="controls">
-        {botTurn ? <BotPanel game={game} /> : <PhaseControls game={game} />}
+        {isBotTurn(game) ? (
+          <BotPanel game={game} />
+        ) : watching ? (
+          <FriendPanel game={game} />
+        ) : (
+          <PhaseControls game={game} />
+        )}
       </div>
       {/* aria-live makes VoiceOver read new lines out as they appear. */}
       <ul className="log" aria-live="polite">
         {/* Newest first, because the CSS stacks them from the bottom up. */}
         {log
-          .slice(botTurn ? -3 : -2)
+          .slice(watching ? -3 : -2)
           .reverse()
           .map((line, index) => (
             <li key={index}>{line}</li>
@@ -66,8 +73,25 @@ function BotPanel({ game }: { game: GameState }) {
   );
 }
 
+/** What to show while a friend plays, in an online game. */
+function FriendPanel({ game }: { game: GameState }) {
+  const connected = useOnline((store) => store.connected);
+  const friend = game.players[game.currentPlayer];
+  const isHere = connected.some((color) => color === friend?.color);
+  return (
+    <>
+      <h2 data-testid="phase">{friend?.name}’s turn</h2>
+      <p>
+        {isHere
+          ? 'You can look around the map while you wait.'
+          : `${friend?.name} isn’t connected. The game waits for them.`}
+      </p>
+    </>
+  );
+}
+
 function GameOver({ game }: { game: GameState }) {
-  const show = useGameStore((store) => store.show);
+  const { show, remote } = useGameStore();
   const winner = game.players[game.winner ?? -1];
   return (
     <>
@@ -76,7 +100,7 @@ function GameOver({ game }: { game: GameState }) {
       </h2>
       <p>After {game.round} rounds.</p>
       <div className="buttons">
-        <button className="primary" onClick={() => show('newGame')}>
+        <button className="primary" onClick={() => show(remote ? 'online' : 'newGame')}>
           New game
         </button>
       </div>

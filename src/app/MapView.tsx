@@ -14,7 +14,7 @@ import {
   routeLines,
   type Box,
 } from './shapes';
-import { isBotTurn, useGameStore } from './store';
+import { isWatching, useGameStore } from './store';
 import { nearestTo, targetsFor } from './taps';
 import { useReplay } from './useReplay';
 import { useSideways } from './useSideways';
@@ -34,8 +34,8 @@ export function MapView({ game }: { game: GameState }) {
   const width = map.gridWidth;
   const height = width / map.aspectRatio;
 
-  const botTurn = isBotTurn(game);
-  const targets = botTurn ? new Set() : targetsFor(game, selection.from);
+  const watching = useGameStore(isWatching);
+  const targets = watching ? new Set() : targetsFor(game, selection.from);
   // With a source picked, everything that can't be tapped next fades into the background.
   const choosing = targets.size > 0;
 
@@ -123,9 +123,9 @@ export function MapView({ game }: { game: GameState }) {
       startFilled={!sideways && isWide(map)}
       move={botMove && { ...botMove, boxes: boxesOf(botMove) }}
       turn={turnOf(game)}
-      botTurn={botTurn}
+      botTurn={watching}
       // Taps on a territory also reach the map underneath it, unless they are stopped there.
-      onClick={botTurn ? skipBotTurn : tapSea}
+      onClick={watching ? skipBotTurn : tapSea}
     >
       {map.seaRoutes.flatMap((route) =>
         routeLines(map, route).map(([start, end], index) => {
@@ -151,14 +151,14 @@ export function MapView({ game }: { game: GameState }) {
             aria-pressed={isSelected}
             data-target={isTarget}
             onClick={(event) => {
-              if (botTurn) return; // Let the map underneath skip the bot's turn.
+              if (watching) return; // Let the map underneath skip the bot's turn.
               event.stopPropagation();
               tap(id);
             }}
             onKeyDown={(event) => {
               if (event.key !== 'Enter' && event.key !== ' ') return;
               event.preventDefault(); // Space would scroll the page.
-              if (!botTurn) tap(id);
+              if (!watching) tap(id);
             }}
           >
             <path d={pathOf(territory, place)} />

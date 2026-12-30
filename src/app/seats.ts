@@ -1,14 +1,11 @@
 /** The choices on the New Game screen, and how they become a game. No React here. */
-import type { Difficulty, PlayerColor, RuleSet, Seat } from '../core';
-
-export const COLORS: PlayerColor[] = [
-  'blue',
-  'vermillion',
-  'green',
-  'orange',
-  'purple',
-  'sky',
-];
+import {
+  COLORS,
+  type Difficulty,
+  type PlayerColor,
+  type RuleSet,
+  type Seat,
+} from '../core';
 
 export interface SeatChoice {
   /** Empty means "use the default name". */
@@ -28,6 +25,12 @@ export const QUICK_START: SeatChoice[] = COLORS.slice(0, 4).map((color, index) =
   name: '',
   color,
   player: index === 0 ? 'human' : 'normal',
+}));
+
+/** You, a friend and 2 Normal bots. */
+export const ONLINE_START: SeatChoice[] = QUICK_START.map((seat, index) => ({
+  ...seat,
+  player: index < 2 ? 'human' : 'normal',
 }));
 
 export const MIN_SEATS = 2;

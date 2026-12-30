@@ -17,9 +17,9 @@ Existing Risk-style apps have cluttered interfaces and dated graphics. The bar i
 - A minimal look: flat map, muted palette, player colours as the only strong colour on screen.
 - Fast turns: few taps per action, one-tap blitz combat, AI turns that animate quickly and can be skipped.
 - Installable: added to the Home Screen, it opens full-screen and plays offline.
-- No accounts, servers, ads, analytics or data collection. The game is static files on free hosting.
+- No accounts, ads, analytics or tracking. Games on one phone need no server. Since December 2026 there is a small one for online games with friends; see “Online games with friends”.
 
-**Out of scope for Phase 1:** online multiplayer, accounts, sound, and a layout designed for desktop or iPad (they get the phone layout, centred).
+**Out of scope for Phase 1:** matchmaking with strangers, accounts, sound, and a layout designed for desktop or iPad (they get the phone layout, centred).
 
 **Phase 2:** the iOS app, either by wrapping the web app with Capacitor or by rebuilding it natively in SwiftUI. You choose after playing web v1; see “Phase 2: moving to iOS”.
 
@@ -67,7 +67,7 @@ Phase 1 is a TypeScript single-page app: a pure game core with no UI code, and a
 - `vite-plugin-pwa` generates the web app manifest and service worker, so the game installs to the Home Screen and runs offline.
 - Saves are JSON in `localStorage`.
 - Vitest for core tests; Playwright for UI smoke tests and screenshots.
-- Hosting on Cloudflare Workers static assets, which is free for a static site.
+- Hosting on Cloudflare Workers static assets, which is free for a static site. Online games use a Worker and Durable Objects, on the free plan too.
 - Python only for the map generator.
 
 ![Diagram: Taps and AI bots both act only through the rules engine (architecture · React layer, game core, saves and tools)](images/chart-49a9ab53b95ac189.png)
@@ -114,14 +114,17 @@ meridian/
 ├── package.json             # scripts: dev, build, check, test, e2e, sim
 ├── index.html
 ├── vite.config.ts           # includes the PWA plugin
-├── wrangler.jsonc           # Cloudflare static assets config
+├── wrangler.jsonc           # Cloudflare config: the site, and the server for online games
 ├── src/
 │   ├── core/                # map, rules, RNG, AI (no React, no DOM)
 │   ├── app/                 # React components, store, styles
+│   ├── online/              # online games: messages, hidden cards, rooms (no React, no DOM)
+│   ├── server/              # the Cloudflare server for online games
 │   └── maps/                # map JSON files
 ├── sim/                     # Node command-line bot-vs-bot simulator
 ├── tests/
 │   ├── core/                # Vitest unit and invariant tests
+│   ├── online/, server/     # rules of a room, and the real server run locally
 │   ├── fixtures/            # golden replays
 │   └── e2e/                 # Playwright smoke tests and screenshots
 ├── tools/mapgen/            # Python map generator
@@ -439,6 +442,40 @@ Sources: [WebKit storage policy](https://webkit.org/?p=14403), [Ionic on the 7-d
 | Confirm before the next phase | On, Off | Off |
 | Appearance | System, Light, Dark | System |
 
+## Online games with friends
+
+Decided in December 2026: friends can play a live game in one sitting, each on their own phone. Games are private. There is no matchmaking, no accounts, and no chat.
+
+**How it plays**
+
+- One player creates a game on the Play Online screen, choosing the map, rules, bots and how many seats to keep for friends. They share a link, or a code of 6 letters and digits.
+- Friends type a name and join. The host starts the game, and Normal bots take the seats that are still open.
+- iPhones open links in Safari and never in a Home Screen app, so the code can also be typed in.
+- Each phone shows the others' moves as they happen. Bot moves play at the speed chosen in that phone's settings, and can be skipped there. Your turn starts once you have seen what came before it.
+- If a phone loses its connection, it reconnects by itself and the game waits. After closing the app, the menu offers the way back.
+- The game on the phone itself is separate, and is still there afterwards.
+
+**How it works**
+
+- `src/online` holds the messages, the hidden information and the rules of a room, as pure functions. `src/server` is a Cloudflare Worker with one Durable Object per game, which stores the game after every move.
+- The server runs the same `applyAction` as the app. A phone only sends an `Action`. The server checks that it comes from the right player, applies it, and sends everybody what changed.
+- Each player gets their own view: the others' cards, the deck and the random generator's position never leave the server.
+- One 32-bit seed is too short to stay secret: trying all of them against the territories on the opening map finds the right one in seconds. So the server calls `reseed` before every move, with real randomness, which also shuffles the deck again. Games on one phone keep their single seed, and golden replays aren't affected.
+- A move says how many moves the phone had seen. The server ignores a second tap that was sent before the first one showed, because that could end a turn by accident. Placing armies is the exception, because people tap quickly there and mean it.
+- Raise `PROTOCOL_VERSION` when an older app can no longer talk to the server. It then asks people to update.
+
+**Privacy**
+
+- The server keeps the names that players typed in and the game itself, and deletes both a day after the last move. The app says so in How to Play.
+- An App Store release has to take this into account in its privacy label.
+
+**Still to do**
+
+- Let a bot take over when somebody leaves for good. For now the game waits for them.
+- Let the host free a seat in the lobby, for a friend who joined and can't play after all. For now the host has to create a new game.
+- A rematch button that keeps the same friends together.
+- Check on Cloudflare itself that Hard bots stay within the free plan's processing limit. The bots play 8 moves at a time to keep each step short (`BOT_MOVES`).
+
 ## Testing strategy
 
 The core is written test-first and runs in CI on every pull request; because all randomness is seeded, every test is deterministic. The UI gets automated smoke tests and screenshots, plus a short manual check on your iPhone at each milestone.
@@ -470,6 +507,12 @@ The core is written test-first and runs in CI on every pull request; because all
 
 - Smoke test: start a quick game, place reinforcements, attack, fortify, let the AI play a round, then reload and resume.
 - Screenshots of each screen at iPhone SE and iPhone Pro Max sizes, in light and dark mode, in WebKit (Safari’s engine) and Chromium. Claude attaches them to UI pull requests.
+
+**Online games**
+
+- Unit tests cover the messages, the hidden information and the rules of a room.
+- `tests/server` runs the real server locally. Two clients play a whole game, and the test checks that neither was ever sent the other's cards. It also sends nonsense and tries to cheat.
+- Playwright plays with two phones at once, cuts a connection, and closes and reopens the app.
 
 **Manual check on your iPhone at each milestone**
 
@@ -683,4 +726,4 @@ Decided: the repo is public for now, which also keeps macOS builds free in Phase
 - A layout designed for iPad and desktop.
 - Rule variants: capitals, fog of war, fixed card values.
 - A turn-by-turn replay viewer, built on the event log.
-- Online play, only if there is clear demand.
+- Online play with friends is done; what is left is listed under “Online games with friends”.

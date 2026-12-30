@@ -1,16 +1,18 @@
 import { useState } from 'react';
-import { getMap, STANDARD_MAP, type PlayerColor } from '../core';
+import { COLORS, getMap, STANDARD_MAP, type PlayerColor } from '../core';
 import { ChooseMap } from './ChooseMap';
 import { Confirm, ScreenHeader, Toggle } from './controls';
 import { MapPreview } from './MapPreview';
+import { useOnline } from './online';
+import { OnlineProblem } from './OnlineScreen';
 import { isWide } from './shapes';
 import {
   addSeat,
   changeSeat,
-  COLORS,
   defaultName,
   MAX_SEATS,
   MIN_SEATS,
+  ONLINE_START,
   QUICK_START,
   removeSeat,
   toRules,
@@ -19,12 +21,16 @@ import {
 } from './seats';
 import { randomSeed, useGameStore } from './store';
 
-/** Choosing the map, who plays, and by which rules. */
-export function NewGame() {
+/**
+ * Choosing the map, who plays, and by which rules. For an online game, the first seat is
+ * yours, and the other people are friends who bring their own names.
+ */
+export function NewGame({ online = false }: { online?: boolean }) {
   const { game, show, startGame } = useGameStore();
   const [mapId, setMapId] = useState(STANDARD_MAP);
   const [choosingMap, setChoosingMap] = useState(false);
-  const [seats, setSeats] = useState(QUICK_START);
+  const { name, setName, host, status } = useOnline();
+  const [seats, setSeats] = useState(online ? ONLINE_START : QUICK_START);
   const [rules, setRules] = useState({
     quickGame: false,
     manualSetup: false,
@@ -32,7 +38,8 @@ export function NewGame() {
   });
   const [asking, setAsking] = useState(false);
 
-  const someonePlays = seats.some((seat) => seat.player === 'human');
+  const people = seats.filter((seat) => seat.player === 'human').length;
+  const enoughPeople = people >= (online ? 2 : 1);
   const start = () =>
     startGame({
       seats: toSeats(seats),
@@ -40,6 +47,15 @@ export function NewGame() {
       rules: toRules(rules),
       seed: randomSeed(),
     });
+
+  const create = () =>
+    host({
+      mapId,
+      rules: toRules(rules),
+      seats: seats.map((seat, index) => (index === 0 ? { ...seat, name } : seat)),
+    });
+  let startIt = () => (game ? setAsking(true) : start());
+  if (online) startIt = () => void create();
 
   // This screen lends its place to the list of maps, rather than leaving through the store.
   // That way React keeps the players and rules that are filled in already.
@@ -59,7 +75,10 @@ export function NewGame() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="New game" onBack={() => show('menu')} />
+      <ScreenHeader
+        title={online ? 'New online game' : 'New game'}
+        onBack={() => show(online ? 'online' : 'menu')}
+      />
 
       <h2>Map</h2>
       <button className="map-choice" onClick={() => setChoosingMap(true)}>
@@ -82,12 +101,17 @@ export function NewGame() {
           <SeatRow
             // Two seats can't share a colour, but colours can move, so go by position.
             key={index}
-            seat={seat}
+            seat={online && index === 0 ? { ...seat, name } : seat}
+            owner={online ? (index === 0 ? 'you' : 'friend') : 'anyone'}
             number={index + 1}
             placeholder={defaultName(seats, index)}
-            onChange={(changes) => setSeats(changeSeat(seats, index, changes))}
+            onChange={(changes) => {
+              if (online && index === 0 && changes.name !== undefined) {
+                setName(changes.name);
+              } else setSeats(changeSeat(seats, index, changes));
+            }}
             onRemove={
-              seats.length > MIN_SEATS
+              seats.length > MIN_SEATS && !(online && index === 0)
                 ? () => setSeats(removeSeat(seats, index))
                 : undefined
             }
@@ -123,13 +147,20 @@ export function NewGame() {
         onChange={(classicFortify) => setRules({ ...rules, classicFortify })}
       />
 
-      {!someonePlays && <p role="alert">Make at least one player human.</p>}
+      {!enoughPeople && (
+        <p role="alert">
+          {online
+            ? 'Keep a seat for at least one friend.'
+            : 'Make at least one player human.'}
+        </p>
+      )}
+      {online && <OnlineProblem />}
       <button
         className="primary"
-        disabled={!someonePlays}
-        onClick={() => (game ? setAsking(true) : start())}
+        disabled={!enoughPeople || (online && status !== 'off')}
+        onClick={startIt}
       >
-        Start game
+        {online ? 'Create game' : 'Start game'}
       </button>
 
       {asking && (
@@ -144,6 +175,8 @@ export function NewGame() {
 interface SeatRowProps {
   seat: SeatChoice;
   number: number;
+  /** Whose seat it can be. Online that is fixed, and friends type their own names. */
+  owner: 'you' | 'friend' | 'anyone';
   /** Shown in grey until a name is typed. */
   placeholder: string;
   onChange: (changes: Partial<SeatChoice>) => void;
@@ -151,8 +184,13 @@ interface SeatRowProps {
   onRemove: (() => void) | undefined;
 }
 
-function SeatRow({ seat, number, placeholder, onChange, onRemove }: SeatRowProps) {
+function SeatRow(props: SeatRowProps) {
+  const { seat, number, owner, placeholder, onChange, onRemove } = props;
   const { name, color, player } = seat;
+  const isOpen = owner === 'friend' && player === 'human';
+  let hint = placeholder;
+  if (isOpen) hint = 'Open seat';
+  if (owner === 'you') hint = 'Your name';
   return (
     <li>
       <span className={`swatch ${color}`}>
@@ -172,8 +210,9 @@ function SeatRow({ seat, number, placeholder, onChange, onRemove }: SeatRowProps
       </span>
       <input
         aria-label={`Name of player ${number}`}
-        placeholder={placeholder}
-        value={name}
+        placeholder={hint}
+        value={isOpen ? '' : name}
+        disabled={isOpen}
         maxLength={12}
         autoComplete="off"
         onChange={(event) => onChange({ name: event.target.value })}
@@ -181,11 +220,14 @@ function SeatRow({ seat, number, placeholder, onChange, onRemove }: SeatRowProps
       <select
         aria-label={`Type of player ${number}`}
         value={player}
+        disabled={owner === 'you'}
         onChange={(event) =>
           onChange({ player: event.target.value as SeatChoice['player'] })
         }
       >
-        <option value="human">Human</option>
+        <option value="human">
+          {owner === 'you' ? 'You' : owner === 'friend' ? 'Friend' : 'Human'}
+        </option>
         <option value="easy">Easy bot</option>
         <option value="normal">Normal bot</option>
         <option value="hard">Hard bot</option>
