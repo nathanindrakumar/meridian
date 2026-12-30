@@ -12,11 +12,8 @@ import {
 const setup = (changes: Partial<Record<keyof GameSetup, unknown>> = {}): unknown => ({
   mapId: 'islet',
   rules: {},
-  seats: [
-    { name: 'Ana', color: 'blue', player: 'human' },
-    { name: '', color: 'green', player: 'human' },
-    { name: 'Red', color: 'vermillion', player: 'hard' },
-  ],
+  name: 'Ana',
+  colors: ['blue', 'green', 'vermillion'],
   ...changes,
 });
 
@@ -55,22 +52,24 @@ describe('the setup of a new game', () => {
     expect(readSetup(setup({ rules }))?.rules).toEqual(rules);
   });
 
+  it('has no way to ask for a bot', () => {
+    const seats = [{ name: 'Red', color: 'vermillion', player: 'hard' }];
+    expect(readSetup(setup({ seats } as object))).toEqual(setup());
+  });
+
   it('keeps only the rules that the New Game screen offers', () => {
     const rules = { winPercent: 1, startingArmies: [9999], fortify: 'anywhere' };
     expect(readSetup(setup({ rules }))?.rules).toEqual({});
   });
 
-  const seat = (color: string, player = 'human') => ({ name: '', color, player });
   it.each([
     ['nothing', null],
     ['an unknown map', setup({ mapId: 'atlantis' })],
-    ['no seats', setup({ seats: [] })],
-    ['one seat', setup({ seats: [seat('blue')] })],
-    ['two seats of one colour', setup({ seats: [seat('blue'), seat('blue')] })],
-    ['an unknown colour', setup({ seats: [seat('blue'), seat('pink')] })],
-    ['an unknown bot', setup({ seats: [seat('blue'), seat('green', 'genius')] })],
-    ['a bot as the host', setup({ seats: [seat('blue', 'easy'), seat('green')] })],
-    ['no friends', setup({ seats: [seat('blue'), seat('green', 'easy')] })],
+    ['no seats', setup({ colors: [] })],
+    ['one seat', setup({ colors: ['blue'] })],
+    ['two seats of one colour', setup({ colors: ['blue', 'blue'] })],
+    ['an unknown colour', setup({ colors: ['blue', 'pink'] })],
+    ['colours that aren’t a list', setup({ colors: 'blue' })],
   ])('is refused with %s', (_what, value) => {
     expect(readSetup(value)).toBeNull();
   });

@@ -27,8 +27,8 @@ const hidden = (_card: Card, index: number): Card => ({
 });
 
 /**
- * The difference between two views of a game. A whole view is about 4 KB, and a phone that
- * watches three bots play would get a hundred of them. The differences are far smaller.
+ * The difference between two views of a game. A whole view is about 4 KB, and every move
+ * goes to up to 6 phones, often over a weak signal. The differences are far smaller.
  */
 export function changesBetween(before: GameState, after: GameState): Changes {
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);

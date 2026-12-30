@@ -7,7 +7,6 @@
  */
 import {
   applyAction,
-  chooseAction,
   createGame,
   reseed,
   RuleError,
@@ -17,15 +16,14 @@ import {
   type PlayerColor,
   type RuleSet,
 } from '../core';
-import type { GameSetup, Lobby, Refusal, SeatSetup, Step } from './protocol';
+import type { GameSetup, Lobby, Refusal, Step } from './protocol';
 import { changesBetween, viewFor } from './view';
 
 interface RoomSeat {
   /** Null while the seat is waiting for somebody. */
   name: string | null;
   color: PlayerColor;
-  player: SeatSetup['player'];
-  /** The secret that proves a phone belongs to this seat. Null for bots and open seats. */
+  /** The secret that proves a phone belongs to this seat. Null for an open seat. */
   token: string | null;
 }
 
@@ -54,24 +52,19 @@ export interface Move {
 export type Seeds = () => number;
 
 export function createRoom(code: string, setup: GameSetup, hostToken: string): Room {
-  const seats = setup.seats.map(({ name, color, player }, index): RoomSeat => {
-    if (index === 0) return { name: name || 'Player 1', color, player, token: hostToken };
-    // A friend brings their own name.
-    const isOpen = player === 'human';
-    return { name: isOpen ? null : name || nameOf(color), color, player, token: null };
-  });
-  return { code, mapId: setup.mapId, rules: setup.rules, seats, game: null, moves: 0 };
+  const { mapId, rules, name, colors } = setup;
+  const seats = colors.map((color, index): RoomSeat =>
+    index === 0
+      ? { name: name || 'Player 1', color, token: hostToken }
+      : { name: null, color, token: null },
+  );
+  return { code, mapId, rules, seats, game: null, moves: 0 };
 }
-
-/** What a bot is called: "vermillion" becomes "Vermillion". */
-const nameOf = (color: PlayerColor) => color.charAt(0).toUpperCase() + color.slice(1);
-
-const isOpen = (seat: RoomSeat) => seat.player === 'human' && seat.token === null;
 
 /** Gives somebody the next open seat, or says why that can't be done. */
 export function join(room: Room, name: string, token: string): Room | Refusal {
   if (room.game) return 'started';
-  const free = room.seats.findIndex(isOpen);
+  const free = room.seats.findIndex((seat) => seat.token === null);
   if (free < 0) return 'full';
   const seats = room.seats.map((seat, index) =>
     index === free ? { ...seat, name: name || `Player ${free + 1}`, token } : seat,
@@ -91,7 +84,7 @@ export function lobbyOf({ code, mapId, seats }: Room): Lobby {
     code,
     mapId,
     host: hostOf(seats),
-    seats: seats.map(({ name, color, player }) => ({ name, color, player })),
+    seats: seats.map(({ name, color }) => ({ name, color })),
   };
 }
 
@@ -102,25 +95,22 @@ function hostOf(seats: RoomSeat[]): PlayerColor {
 }
 
 /**
- * Starts the game. Bots take the seats that are still open. Returns null if this player
- * can't start it, or not yet.
+ * Starts the game, without the seats that are still open. Returns null if this player can't
+ * start it, or not yet.
  */
 export function start(room: Room, color: PlayerColor, seeds: Seeds): Room | null {
-  const friends = room.seats.filter((seat) => seat.token !== null).length - 1;
-  if (room.game || color !== hostOf(room.seats) || friends < 1) return null;
+  const seats = room.seats.filter((seat) => seat.token !== null);
+  if (room.game || color !== hostOf(room.seats) || seats.length < 2) return null;
 
-  const seats = room.seats.map((seat): RoomSeat =>
-    isOpen(seat) ? { ...seat, name: nameOf(seat.color), player: 'normal' } : seat,
-  );
   const game = createGame({
     mapId: room.mapId,
     rules: room.rules,
     seed: seeds(),
-    seats: seats.map(({ name, color, player }) => ({
-      name: name ?? nameOf(color),
+    seats: seats.map(({ name, color }) => ({
+      name: name ?? '',
       color,
-      kind: player === 'human' ? 'human' : 'ai',
-      difficulty: player === 'human' ? null : player,
+      kind: 'human',
+      difficulty: null,
     })),
   });
   return { ...room, seats, game };
@@ -133,59 +123,30 @@ export function act(
   action: Action,
   seen: number,
   seeds: Seeds,
-): { room: Room; moves: Move[] } | null {
-  if (!room.game || room.game.players[action.player]?.color !== color) return null;
+): { room: Room; move: Move } | null {
+  const before = room.game;
+  if (!before || before.players[action.player]?.color !== color) return null;
   // It takes a moment for a move to show on the phone. A second tap in that time was meant
   // for the screen as it was, and "Fortify" twice would end the turn. Placing armies is
   // the exception: people tap quickly there, and mean every one of them.
   if (action.type !== 'place' && seen !== room.moves) return null;
   try {
-    return makeMove(room, room.game, action, seeds);
+    const { state: after, events } = applyAction(reseed(before, seeds()), action);
+    return {
+      room: { ...room, game: after, moves: room.moves + 1 },
+      move: { action, events, before, after },
+    };
   } catch (error) {
     if (error instanceof RuleError) return null;
     throw error;
   }
 }
 
-function makeMove(
-  room: Room,
-  before: GameState,
-  action: Action,
-  seeds: Seeds,
-): { room: Room; moves: Move[] } {
-  const { state: after, events } = applyAction(reseed(before, seeds()), action);
-  return {
-    room: { ...room, game: after, moves: room.moves + 1 },
-    moves: [{ action, events, before, after }],
-  };
-}
-
-/** Whether the game is waiting for a bot. */
-export function isBotNext({ game }: Room): boolean {
-  if (!game || game.phase === 'gameOver') return false;
-  return game.players[game.currentPlayer]?.kind === 'ai';
-}
-
-/** Plays for the bots until a person is next, but no more than `limit` moves. */
-export function playBots(
-  room: Room,
-  limit: number,
-  seeds: Seeds,
-): { room: Room; moves: Move[] } {
-  const moves: Move[] = [];
-  while (room.game && isBotNext(room) && moves.length < limit) {
-    const next = makeMove(room, room.game, chooseAction(room.game), seeds);
-    room = next.room;
-    moves.push(...next.moves);
-  }
-  return { room, moves };
-}
-
-/** Moves as one player may see them, ready to send. */
-export function stepsFor(moves: Move[], color: PlayerColor): Step[] {
-  return moves.map(({ action, events, before, after }) => ({
-    action,
-    events,
-    changes: changesBetween(viewFor(before, color), viewFor(after, color)),
-  }));
+/** A move as one player may see it, ready to send. */
+export function stepFor(
+  { action, events, before, after }: Move,
+  color: PlayerColor,
+): Step {
+  const changes = changesBetween(viewFor(before, color), viewFor(after, color));
+  return { action, events, changes };
 }

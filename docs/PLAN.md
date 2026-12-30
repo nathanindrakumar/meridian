@@ -444,14 +444,14 @@ Sources: [WebKit storage policy](https://webkit.org/?p=14403), [Ionic on the 7-d
 
 ## Online games with friends
 
-Decided in December 2026: friends can play a live game in one sitting, each on their own phone. Games are private. There is no matchmaking, no accounts, and no chat.
+Decided in December 2026: friends can play a live game in one sitting, each on their own phone. Games are private. There is no matchmaking, no accounts, no chat, and for now no bots.
 
 **How it plays**
 
-- One player creates a game on the Play Online screen, choosing the map, rules, bots and how many seats to keep for friends. They share a link, or a code of 6 letters and digits.
-- Friends type a name and join. The host starts the game, and Normal bots take the seats that are still open.
+- One player creates a game on the Play Online screen, choosing the map, the rules and how many seats to keep for friends. They share a link, or a code of 6 letters and digits.
+- Friends type a name and join. The host starts the game once at least one friend is there, and seats that are still open are left out. With two players, Neutral joins in as usual.
 - iPhones open links in Safari and never in a Home Screen app, so the code can also be typed in.
-- Each phone shows the others' moves as they happen. Bot moves play at the speed chosen in that phone's settings, and can be skipped there. Your turn starts once you have seen what came before it.
+- Each phone shows the others' moves as they happen. Your turn starts once you have seen what came before it.
 - If a phone loses its connection, it reconnects by itself and the game waits. After closing the app, the menu offers the way back.
 - The game on the phone itself is separate, and is still there afterwards.
 
@@ -471,10 +471,10 @@ Decided in December 2026: friends can play a live game in one sitting, each on t
 
 **Still to do**
 
-- Let a bot take over when somebody leaves for good. For now the game waits for them.
+- Let the others go on without somebody who leaves for good, for example by making their land Neutral. For now the game waits for them.
 - Let the host free a seat in the lobby, for a friend who joined and can't play after all. For now the host has to create a new game.
 - A rematch button that keeps the same friends together.
-- Check on Cloudflare itself that Hard bots stay within the free plan's processing limit. The bots play 8 moves at a time to keep each step short (`BOT_MOVES`).
+- Bots, only if there is demand. They were built and taken out again in December 2026 (commit 7789320 has them), because the server has to think for them. Cloudflare's documentation doesn't say clearly how much processing time a Durable Object gets on the free plan. Measure it on a preview link first.
 
 ## Testing strategy
 

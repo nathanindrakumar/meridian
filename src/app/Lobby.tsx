@@ -5,8 +5,6 @@ import { ScreenHeader } from './controls';
 import { invitationLink, useOnline } from './online';
 import { useGameStore } from './store';
 
-const BOTS = { easy: 'Easy bot', normal: 'Normal bot', hard: 'Hard bot' };
-
 /** The wait for friends to join, before an online game starts. */
 export function Lobby({ lobby }: { lobby: LobbyData }) {
   const show = useGameStore((store) => store.show);
@@ -14,9 +12,8 @@ export function Lobby({ lobby }: { lobby: LobbyData }) {
   const { code, seats, host } = lobby;
 
   const isHost = me === host;
-  const people = seats.filter((seat) => seat.player === 'human');
-  const open = people.filter((seat) => seat.name === null).length;
-  const hasCompany = people.length - open > 1;
+  const people = seats.filter((seat) => seat.name !== null).length;
+  const open = seats.length - people;
   const hostName = seats.find((seat) => seat.color === host)?.name;
 
   return (
@@ -44,15 +41,13 @@ export function Lobby({ lobby }: { lobby: LobbyData }) {
 
       <h2>Players on {getMap(lobby.mapId).name}</h2>
       <ul className="lobby">
-        {seats.map(({ name, color, player }) => (
+        {seats.map(({ name, color }) => (
           <li key={color} className={color}>
             <span className="dot" />
             {name === null ? <i>Open seat</i> : <span>{name}</span>}
             <small>
-              {player !== 'human' && BOTS[player]}
               {color === me && 'You'}
-              {player === 'human' &&
-                name !== null &&
+              {name !== null &&
                 color !== me &&
                 (connected.includes(color) ? 'Here' : 'Not connected')}
             </small>
@@ -62,11 +57,16 @@ export function Lobby({ lobby }: { lobby: LobbyData }) {
 
       {isHost ? (
         <>
-          <button className="primary" disabled={!hasCompany} onClick={start}>
+          <button className="primary" disabled={people < 2} onClick={start}>
             Start game
           </button>
-          {!hasCompany && <p>You can start once a friend has joined.</p>}
-          {hasCompany && open > 0 && <p>Normal bots will play for the open seats.</p>}
+          {people < 2 && <p>You can start once a friend has joined.</p>}
+          {people >= 2 && open > 0 && (
+            <p>
+              If you start now, the open seats are left out.
+              {people === 2 && ' With two players, a Neutral side joins in.'}
+            </p>
+          )}
         </>
       ) : (
         <p>{hostName} starts the game when everyone is here.</p>

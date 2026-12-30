@@ -27,18 +27,15 @@ export function Game({ game }: { game: GameState }) {
   const speed = useSettings((store) => store.botSpeed);
 
   // useEffect runs code after the screen is drawn, here each time `game` changes. While
-  // it is a bot's turn, each move sets a timer for the next one. Online, the moves come from
-  // the server, and the timer only shows them at a pace to follow. The function it returns
-  // cleans up, so leaving the game or skipping ahead cancels a timer that is waiting.
+  // it is a bot's turn, each move sets a timer for the next one. Online there are no bots, and
+  // the timer shows what friends did at a pace to follow. The function it returns cleans up,
+  // so leaving the game or skipping ahead cancels a timer that is waiting.
   useEffect(() => {
     if (remote ? !waiting : !isBotTurn(game)) return;
     const longest = game.phase === 'setup' ? SETUP_DELAY : Infinity;
-    const usual = isBotTurn(game) ? BOT_DELAYS[speed] : FRIEND_DELAY;
-    const play = remote ? playStep : playBotMove;
-    const timer = setTimeout(
-      isBotTurn(game) && speed === 'instant' ? skipBotTurn : play,
-      Math.min(usual, longest),
-    );
+    const usual = remote ? FRIEND_DELAY : BOT_DELAYS[speed];
+    const playBot = speed === 'instant' ? skipBotTurn : playBotMove;
+    const timer = setTimeout(remote ? playStep : playBot, Math.min(usual, longest));
     return () => clearTimeout(timer);
   }, [game, remote, waiting, speed, playBotMove, playStep, skipBotTurn]);
 

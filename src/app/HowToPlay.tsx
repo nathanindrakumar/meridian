@@ -90,9 +90,9 @@ export function HowToPlay() {
 
       <h2>Playing online</h2>
       <p>
-        Tap Play online to play with friends on their own phones. One of you creates the
-        game and sends the link or the code, and starts when everyone is there. If
-        somebody loses their connection, the game waits for them.
+        Tap Play online to play with 1 to 5 friends on their own phones, without bots. One
+        of you creates the game and sends the link or the code, and starts when everyone
+        is there. If somebody loses their connection, the game waits for them.
       </p>
 
       <section className="install">

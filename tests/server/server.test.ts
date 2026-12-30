@@ -32,11 +32,9 @@ afterAll(() => worker.dispose());
 const setup: GameSetup = {
   mapId: 'islet',
   rules: { winPercent: 70 },
-  seats: [
-    { name: 'Ana', color: 'blue', player: 'human' },
-    { name: '', color: 'green', player: 'human' },
-    { name: '', color: 'sky', player: 'hard' },
-  ],
+  name: 'Ana',
+  // The last seat stays open.
+  colors: ['blue', 'green', 'sky', 'orange'],
 };
 
 /** A phone without a screen: it keeps up with the game, and stores all it is told. */
@@ -75,7 +73,7 @@ class Client {
   }
 }
 
-async function begin(): Promise<[Client, Client]> {
+async function begin(): Promise<[Client, Client, Client]> {
   const reply = await fetch(`${base}/api/games?v=1`, {
     method: 'POST',
     body: JSON.stringify(setup),
@@ -85,22 +83,28 @@ async function begin(): Promise<[Client, Client]> {
   await expect.poll(() => ana.token).toBe(token);
   const ben = new Client(code, { type: 'join', name: 'Ben' });
   await expect.poll(() => ben.token).not.toBe('');
+  const cat = new Client(code, { type: 'join', name: 'Cat' });
+  await expect.poll(() => cat.token).not.toBe('');
   ana.send({ type: 'start' });
-  await expect.poll(() => ana.game && ben.game).not.toBeNull();
-  return [ana, ben];
+  await expect.poll(() => ana.game && ben.game && cat.game).not.toBeNull();
+  return [ana, ben, cat];
 }
 
 const color = (game: GameState) => game.players[game.currentPlayer]?.color;
 
 it('plays a whole game to the end, and keeps its secrets', async () => {
-  const phones = await begin();
-  const [ana, ben] = phones;
-  const turnOf = (game: GameState) => ({ blue: ana, green: ben })[color(game) as 'blue'];
+  const [ana, ben, cat] = await begin();
+  const phones = { blue: ana, green: ben, sky: cat };
+  expect(ana.game!.players.map((player) => player.name).sort()).toEqual([
+    'Ana',
+    'Ben',
+    'Cat',
+  ]);
   const deadline = Date.now() + 25_000;
   while (ana.game!.phase !== 'gameOver' && Date.now() < deadline) {
-    const player = turnOf(ana.game!);
+    const player = phones[color(ana.game!) as keyof typeof phones];
     const before = ana.moves;
-    if (player && player.moves === before) {
+    if (player.moves === before) {
       // Each phone decides with a bot's judgement, but only knows what it was told.
       const players = player.game!.players.map((it) => ({
         ...it,
@@ -112,13 +116,14 @@ it('plays a whole game to the end, and keeps its secrets', async () => {
     while (ana.moves === before && Date.now() < deadline)
       await new Promise((done) => setTimeout(done, 1));
   }
-  await expect.poll(() => ben.moves).toBe(ana.moves);
+  for (const phone of [ben, cat]) await expect.poll(() => phone.moves).toBe(ana.moves);
   expect(ana.game!.phase).toBe('gameOver');
   expect(ben.game!.territories).toEqual(ana.game!.territories);
 
   for (const [phone, own] of [
     [ana, 'blue'],
     [ben, 'green'],
+    [cat, 'sky'],
   ] as const) {
     expect(phone.game).toMatchObject({ rng: 0, deck: [] });
     // Events travel next to the changes. Only a trade may name cards, because everybody
@@ -150,13 +155,11 @@ it('plays a whole game to the end, and keeps its secrets', async () => {
 });
 
 it('ignores nonsense and cheating', async () => {
-  const [ana, ben] = await begin();
-  // Wait until the bot has played, if it goes first.
-  await expect.poll(() => color(ana.game!)).not.toBe('sky');
-  await expect.poll(() => ben.moves).toBe(ana.moves);
+  const [ana, ben, cat] = await begin();
   const { game, moves } = ana;
   const player = game!.currentPlayer;
-  const [mover, cheat] = color(game!) === 'blue' ? [ana, ben] : [ben, ana];
+  const mover = { blue: ana, green: ben, sky: cat }[color(game!) as 'blue'];
+  const cheat = mover === ana ? ben : ana;
   const [own] = Object.entries(game!.territories).find(([, it]) => it.owner === player)!;
   const place = { type: 'place', player, territory: own, count: 1 } as const;
 
@@ -179,8 +182,7 @@ it('ignores nonsense and cheating', async () => {
   await expect.poll(() => cheat.moves).toBe(moves + 1);
   const armies = (state: GameState) => state.territories[own]!.armies;
   expect(armies(mover.game!)).toBe(armies(game!) + 1);
-  ana.close();
-  ben.close();
+  for (const phone of [ana, ben, cat]) phone.close();
 });
 
 it('refuses a setup that makes no sense, and an old app', async () => {

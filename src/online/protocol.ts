@@ -10,7 +10,6 @@ import {
   COLORS,
   getMap,
   type Action,
-  type Difficulty,
   type GameEvent,
   type GameState,
   type PlayerColor,
@@ -61,19 +60,18 @@ export function cleanName(value: unknown, fallback: string): string {
 // Setting up a game
 // ---------------------------------------------------------------------------
 
-export interface SeatSetup {
-  /** Empty for a friend's seat, because friends bring their own name. */
-  name: string;
-  color: PlayerColor;
-  player: 'human' | Difficulty;
-}
-
+/**
+ * There are no bots online. The server would have to think for them, and it isn't clear
+ * how much of that Cloudflare's free plan allows. So every seat is for a person.
+ */
 export interface GameSetup {
   mapId: string;
   /** Only the rules that the New Game screen can change. */
   rules: Partial<RuleSet>;
-  /** The first seat belongs to the host: the person who made the game. */
-  seats: SeatSetup[];
+  /** The name of the host: the person who made the game. Friends bring their own. */
+  name: string;
+  /** One for each seat. The first belongs to the host. */
+  colors: PlayerColor[];
 }
 
 export function readSetup(value: unknown): GameSetup | null {
@@ -85,24 +83,15 @@ export function readSetup(value: unknown): GameSetup | null {
     return null;
   }
 
-  const listed: unknown[] = Array.isArray(value.seats) ? value.seats : [];
-  const seats = listed.flatMap((seat) => readSeat(seat) ?? []);
-  if (seats.length !== listed.length) return null;
-  if (seats.length < 2 || seats.length > COLORS.length) return null;
-  if (new Set(seats.map((seat) => seat.color)).size < seats.length) return null;
-  const people = seats.filter((seat) => seat.player === 'human').length;
-  if (seats[0]?.player !== 'human' || people < 2) return null;
+  const listed: unknown[] = Array.isArray(value.colors) ? value.colors : [];
+  const colors = listed.flatMap((it) => COLORS.find((color) => color === it) ?? []);
+  if (colors.length !== listed.length || new Set(colors).size < colors.length)
+    return null;
+  // They are all different, so there can't be more than the 6 players that fit in a game.
+  if (colors.length < 2) return null;
 
-  return { mapId, seats, rules: readRules(value.rules) };
-}
-
-function readSeat(value: unknown): SeatSetup | null {
-  if (!isObject(value)) return null;
-  const color = COLORS.find((each) => each === value.color);
-  const players = ['human', 'easy', 'normal', 'hard'] as const;
-  const player = players.find((each) => each === value.player);
-  if (!color || !player) return null;
-  return { name: cleanName(value.name, ''), color, player };
+  const name = cleanName(value.name, '');
+  return { mapId, name, colors, rules: readRules(value.rules) };
 }
 
 function readRules(value: unknown): Partial<RuleSet> {
@@ -209,7 +198,7 @@ export interface Lobby {
   /** The colour of the player who can start the game. */
   host: PlayerColor;
   /** The name is null while the seat is waiting for somebody. */
-  seats: { name: string | null; color: PlayerColor; player: SeatSetup['player'] }[];
+  seats: { name: string | null; color: PlayerColor }[];
 }
 
 /** The parts of a game that one move changed. Among the territories, only those too. */
@@ -239,7 +228,7 @@ export type ServerMessage =
   | { type: 'lobby'; lobby: Lobby }
   /** The whole game, as you may see it, and how many moves it has had so far. */
   | { type: 'game'; game: GameState; moves: number }
-  /** What has happened since. */
+  /** What has happened since. For now it is always one move at a time. */
   | { type: 'steps'; steps: Step[] }
   /** Who has the game open right now. */
   | { type: 'connected'; colors: PlayerColor[] }

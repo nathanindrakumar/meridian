@@ -5,12 +5,10 @@ import {
   act,
   colorOf,
   createRoom,
-  isBotNext,
   join,
   lobbyOf,
-  playBots,
   start,
-  stepsFor,
+  stepFor,
   type Room,
 } from '../../src/online/room';
 import { position } from '../helpers/game';
@@ -18,12 +16,8 @@ import { position } from '../helpers/game';
 const SETUP: GameSetup = {
   mapId: 'islet',
   rules: {},
-  seats: [
-    { name: 'Ana', color: 'blue', player: 'human' },
-    { name: '', color: 'green', player: 'human' },
-    { name: 'Orange', color: 'orange', player: 'easy' },
-    { name: '', color: 'purple', player: 'human' },
-  ],
+  name: 'Ana',
+  colors: ['blue', 'green', 'purple'],
 };
 
 /** Stands in for the server's real randomness. */
@@ -53,28 +47,22 @@ function playing(game: GameState): Room {
 }
 
 describe('waiting for friends', () => {
-  it('starts with the host, the bots and some open seats', () => {
+  it('starts with the host and some open seats', () => {
     expect(lobbyOf(open())).toEqual({
       code: 'ABC234',
       mapId: 'islet',
       host: 'blue',
       seats: [
-        { name: 'Ana', color: 'blue', player: 'human' },
-        { name: null, color: 'green', player: 'human' },
-        { name: 'Orange', color: 'orange', player: 'easy' },
-        { name: null, color: 'purple', player: 'human' },
+        { name: 'Ana', color: 'blue' },
+        { name: null, color: 'green' },
+        { name: null, color: 'purple' },
       ],
     });
   });
 
   it('gives each friend the next open seat, until there are none', () => {
     const room = full();
-    expect(lobbyOf(room).seats.map((seat) => seat.name)).toEqual([
-      'Ana',
-      'Ben',
-      'Orange',
-      'Cat',
-    ]);
+    expect(lobbyOf(room).seats.map((seat) => seat.name)).toEqual(['Ana', 'Ben', 'Cat']);
     expect(colorOf(room, 'ben-token')).toBe('green');
     expect(colorOf(room, 'cat-token')).toBe('purple');
     expect(join(room, 'Dan', 'dan-token')).toBe('full');
@@ -100,18 +88,27 @@ describe('starting', () => {
       'Ana',
       'Ben',
       'Cat',
-      'Orange',
     ]);
     // Only once, and nobody can join any more.
     expect(start(room, 'blue', seed)).toBeNull();
     expect(join(room, 'Dan', 'dan-token')).toBe('started');
   });
 
-  it('gives the seats that are still open to bots', () => {
+  it('leaves out the seats that are still open', () => {
     const room = start(joined(open(), 'Ben', 'ben-token'), 'blue', seed)!;
-    const purple = room.game?.players.find((player) => player.color === 'purple');
-    expect(purple).toMatchObject({ kind: 'ai', difficulty: 'normal', name: 'Purple' });
-    expect(lobbyOf(room).seats[3]).toMatchObject({ player: 'normal', name: 'Purple' });
+    const colors = room.game?.players.map((player) => player.color);
+    // A game for two has a Neutral side, which never takes a turn.
+    expect(colors?.slice(0, 2).sort()).toEqual(['blue', 'green']);
+    expect(colors?.slice(2)).toEqual(['neutral']);
+    expect(lobbyOf(room).seats.map((seat) => seat.name)).toEqual(['Ana', 'Ben']);
+  });
+
+  it('never needs a bot, which the server would have to think for', () => {
+    for (const room of [full(), joined(open(), 'Ben', 'ben-token')]) {
+      const { game } = start(room, 'blue', seed)!;
+      const others = game!.players.filter((player) => player.color !== 'neutral');
+      expect(others.every((player) => player.kind === 'human')).toBe(true);
+    }
   });
 });
 
@@ -151,58 +148,19 @@ describe('playing', () => {
 
   it('rolls new dice every time, whatever the game’s own generator says', () => {
     const rolls = Array.from({ length: 20 }, () =>
-      JSON.stringify(act(duel(), 'blue', attack, 0, seed)?.moves[0]?.events),
+      JSON.stringify(act(duel(), 'blue', attack, 0, seed)?.move.events),
     );
     expect(new Set(rolls).size).toBeGreaterThan(10);
   });
 
   it('tells every player what happened, without telling them any secrets', () => {
-    const { room, moves } = act(duel(), 'blue', attack, 0, seed)!;
+    const { room, move } = act(duel(), 'blue', attack, 0, seed)!;
     expect(room.moves).toBe(1);
-    const [step] = stepsFor(moves, 'green');
-    expect(step?.action).toEqual(attack);
-    expect(step?.events[0]).toMatchObject({ type: 'diceRolled' });
-    expect(Object.keys(step?.changes ?? {})).toEqual(['territories']);
-    expect(Object.keys(step?.changes.territories ?? {})).not.toContain('i03');
-  });
-});
-
-describe('bots', () => {
-  it('play a few moves at a time, and stop when a person is next', () => {
-    let room = start(full(), 'blue', seed)!;
-    // Get to the bot's turn, by ending everyone else's.
-    const color = () => room.game!.players[room.game!.currentPlayer]!.color as 'blue';
-    while (!isBotNext(room)) {
-      const { currentPlayer: player, armiesToPlace, phase, territories } = room.game!;
-      const [territory] = Object.entries(territories).find(
-        ([, t]) => t.owner === player,
-      )!;
-      const action: Action =
-        phase === 'reinforce' && armiesToPlace > 0
-          ? { type: 'place', player, territory, count: armiesToPlace }
-          : { type: 'endPhase', player };
-      room = act(room, color(), action, room.moves, seed)!.room;
-    }
-    const before = room.moves;
-    const first = playBots(room, 2, seed);
-    expect(first.moves).toHaveLength(2);
-    expect(first.room.moves).toBe(before + 2);
-
-    const rest = playBots(first.room, 1000, seed);
-    expect(isBotNext(rest.room)).toBe(false);
-    expect(playBots(rest.room, 1000, seed).moves).toEqual([]);
-  });
-
-  it('finish the game once every person is out', () => {
-    const room = start(full(), 'blue', seed)!;
-    const players = room.game!.players.map((player) => ({
-      ...player,
-      kind: 'ai' as const,
-      difficulty: 'normal' as const,
-    }));
-    const end = playBots({ ...room, game: { ...room.game!, players } }, 10_000, seed);
-    expect(end.room.game?.phase).toBe('gameOver');
-    expect(isBotNext(end.room)).toBe(false);
+    const step = stepFor(move, 'green');
+    expect(step.action).toEqual(attack);
+    expect(step.events[0]).toMatchObject({ type: 'diceRolled' });
+    expect(Object.keys(step.changes)).toEqual(['territories']);
+    expect(Object.keys(step.changes.territories ?? {})).not.toContain('i03');
   });
 });
 

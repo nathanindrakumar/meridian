@@ -26,13 +26,10 @@ import {
   act,
   colorOf,
   createRoom,
-  isBotNext,
   join,
   lobbyOf,
-  playBots,
   start,
-  stepsFor,
-  type Move,
+  stepFor,
   type Room,
 } from '../online/room';
 import { viewFor } from '../online/view';
@@ -42,12 +39,6 @@ const ROOM = 'room';
 
 /** Games are deleted when nobody has made a move for a day. */
 const LIFETIME = 24 * 60 * 60 * 1000;
-
-/**
- * How many moves the bots make in one go. Cloudflare limits how long the code may run for
- * each event, so a long series of moves is spread over several.
- */
-const BOT_MOVES = 8;
 
 /** More than 6 players need, even while their phones are reconnecting. */
 const MAX_SOCKETS = 24;
@@ -115,20 +106,8 @@ export class GameRoom extends DurableObject<Env> {
     this.sendConnected(socket);
   }
 
-  /** The storage's alarm clock. It goes off for the bots, and to clean up in the end. */
+  /** The storage's alarm clock. Every move sets it again, so it goes off at the very end. */
   override async alarm(): Promise<void> {
-    const { room } = this;
-    if (!room) return;
-    if (isBotNext(room)) {
-      const next = playBots(room, BOT_MOVES, seeds);
-      await this.finish(next.room, next.moves);
-      return;
-    }
-    const lastMove = (await this.ctx.storage.get<number>('lastMove')) ?? 0;
-    if (Date.now() - lastMove < LIFETIME) {
-      await this.ctx.storage.setAlarm(lastMove + LIFETIME);
-      return;
-    }
     this.room = null;
     await this.ctx.storage.deleteAll();
     for (const socket of this.ctx.getWebSockets()) socket.close(1000, 'The game is over');
@@ -184,34 +163,24 @@ export class GameRoom extends DurableObject<Env> {
     if (message.type === 'act') {
       const next = act(room, color, message.action, message.seen, seeds);
       // A move that isn't allowed changes nothing, so there is nothing to tell anyone.
-      if (next) await this.finish(next.room, next.moves);
+      if (!next) return;
+      const saved = this.save(next.room);
+      this.sendAll((each) => ({ type: 'steps', steps: [stepFor(next.move, each)] }));
+      await saved;
     }
   }
 
-  /** Stores a game that has moved on, and tells everyone what happened. */
-  private async finish(room: Room, moves: Move[]): Promise<void> {
-    const saved = this.save(room);
-    this.sendAll((color) => ({ type: 'steps', steps: stepsFor(moves, color) }));
-    await saved;
-  }
-
   /**
-   * Stores the game, and sets the alarm if a bot is next. Send messages before awaiting
-   * this. Cloudflare holds them back until the game is safely stored, and nothing else can
-   * happen in between that would send them in the wrong order.
+   * Stores the game, and puts off deleting it. Send messages before awaiting this.
+   * Cloudflare holds them back until the game is safely stored, and nothing else can happen
+   * in between that would send them in the wrong order.
    */
   private async save(room: Room): Promise<void> {
     this.room = room;
     const { storage } = this.ctx;
     // Changes to the storage that aren't separated by an await are stored together, or not
-    // at all. So a game can never be left waiting for bots without an alarm to wake them.
-    const writes: Promise<unknown>[] = [
-      storage.put({ [ROOM]: room, lastMove: Date.now() }),
-    ];
-    if (isBotNext(room)) writes.push(storage.setAlarm(Date.now()));
-    await Promise.all(writes);
-    if ((await storage.getAlarm()) === null)
-      await storage.setAlarm(Date.now() + LIFETIME);
+    // at all. So no game can be left behind without an alarm to delete it.
+    await Promise.all([storage.put(ROOM, room), storage.setAlarm(Date.now() + LIFETIME)]);
   }
 
   // -------------------------------------------------------------------------

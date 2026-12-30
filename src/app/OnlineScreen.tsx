@@ -38,7 +38,9 @@ export function OnlineScreen() {
           show('menu');
         }}
       />
-      <p>Everyone plays on their own phone. You need a connection, but no account.</p>
+      <p>
+        For 2 to 6 people, each on their own phone. You need a connection, but no account.
+      </p>
 
       <h2>
         <label htmlFor="name">Your name</label>
