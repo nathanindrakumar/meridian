@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addSeat, QUICK_START, toSeats } from '../../src/app/seats';
 import { readSave } from '../../src/app/save';
+import { DEFAULT_SETTINGS, useSettings } from '../../src/app/settings';
 import { isBotTurn, isHandoff, useGameStore } from '../../src/app/store';
 import { chooseAction, getMap, MAPS, type GameState } from '../../src/core';
-import { position } from '../helpers/game';
+import { giveCards, position } from '../helpers/game';
 import { fakeStorage } from '../helpers/storage';
 
 const store = () => useGameStore.getState();
@@ -25,6 +26,7 @@ let items: Map<string, string>;
 beforeEach(() => {
   items = fakeStorage();
   useGameStore.setState(useGameStore.getInitialState(), true);
+  useSettings.setState(DEFAULT_SETTINGS);
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -238,6 +240,84 @@ describe('your turn', () => {
     const before = game();
     store().act({ type: 'place', player: 0, territory: 'i01', count: 1 });
     expect(game()).toBe(before);
+  });
+});
+
+describe('placing the last army', () => {
+  const placing = (more: Partial<GameState> = {}) =>
+    position(
+      3,
+      { i01: [0, 1], i02: [1, 1] },
+      { phase: 'reinforce', armiesToPlace: 3, ...more },
+    );
+  const placeAll = () => {
+    const count = game().armiesToPlace;
+    store().act({ type: 'place', player: 0, territory: 'i01', count });
+  };
+
+  it('starts the attack straight away', () => {
+    load(placing());
+    store().tap('i01');
+    store().tap('i01');
+    expect(game()).toMatchObject({ phase: 'reinforce', armiesToPlace: 1 });
+    store().tap('i01');
+    expect(game().phase).toBe('attack');
+    expect(game().territories.i01!.armies).toBe(4);
+    expect(store().log.at(-1)).toBe('You placed 1 army on Coldbarrow.');
+    expect(readSave()).toMatchObject({ game: { phase: 'attack' } });
+  });
+
+  it('makes one tap too many harmless, because it only picks an attacker', () => {
+    load(placing());
+    placeAll();
+    expect(store().selection).toEqual({ from: null, to: null });
+    store().tap('i01');
+    expect(game().phase).toBe('attack');
+    expect(store().selection).toEqual({ from: 'i01', to: null });
+  });
+
+  it('waits while there are cards to trade, and goes on after the trade', () => {
+    // Three suns, so trading them is possible but not compulsory.
+    const cards = ['i01', 'i04', 'i07'];
+    load(giveCards(placing(), 0, cards));
+    placeAll();
+    expect(game()).toMatchObject({ phase: 'reinforce', armiesToPlace: 0 });
+    store().act({ type: 'trade', player: 0, cards });
+    expect(game()).toMatchObject({ phase: 'reinforce', armiesToPlace: 4 });
+    placeAll();
+    expect(game().phase).toBe('attack');
+  });
+
+  it('lets you keep the cards and attack', () => {
+    load(giveCards(placing(), 0, ['i01', 'i04', 'i07']));
+    placeAll();
+    store().act({ type: 'endPhase', player: 0 });
+    expect(game().phase).toBe('attack');
+  });
+
+  it('goes on with cards that don’t make a set', () => {
+    load(giveCards(placing(), 0, ['i01', 'i02', 'i04']));
+    placeAll();
+    expect(game().phase).toBe('attack');
+  });
+
+  it('goes back to the attack after placing armies for captured cards', () => {
+    load(placing({ phase: 'spoils' }));
+    placeAll();
+    expect(game().phase).toBe('attack');
+  });
+
+  it('waits for you when Undo is on in Settings', () => {
+    useSettings.getState().change({ undoPlacements: true });
+    load(placing());
+    placeAll();
+    expect(game()).toMatchObject({ phase: 'reinforce', armiesToPlace: 0 });
+    store().act({ type: 'undoPlacement', player: 0 });
+    expect(game()).toMatchObject({ phase: 'reinforce', armiesToPlace: 3 });
+    expect(game().territories.i01!.armies).toBe(1);
+    placeAll();
+    store().act({ type: 'endPhase', player: 0 });
+    expect(game().phase).toBe('attack');
   });
 });
 

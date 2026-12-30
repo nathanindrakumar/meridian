@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { legalActions, type GameState } from '../../core';
 import { armies, territoryName } from '../describe';
+import { useSettings } from '../settings';
 import { useGameStore } from '../store';
 import { CardsPanel } from './CardsPanel';
 
 /** Placing armies. A tap on the map places one, and the buttons place more. */
 export function ReinforcePanel({ game }: { game: GameState }) {
   const { act, selection } = useGameStore();
+  const undoPlacements = useSettings((store) => store.undoPlacements);
   const [showCards, setShowCards] = useState(false);
 
   const player = game.currentPlayer;
@@ -40,6 +42,7 @@ export function ReinforcePanel({ game }: { game: GameState }) {
   const mustTrade = left === 0 && !moves.some((move) => move.type === 'endPhase');
   let hint = 'Tap your land to place them, one at a time.';
   if (mustTrade) hint = 'You hold too many cards. Trade a set to carry on.';
+  else if (left === 0 && canTrade) hint = 'Trade cards for more, or tap Attack to go on.';
   else if (left === 0) hint = 'All armies placed. Tap Attack to go on.';
   else if (territory) hint = `Add more to ${territoryName(game, territory)}:`;
 
@@ -57,12 +60,14 @@ export function ReinforcePanel({ game }: { game: GameState }) {
         <button disabled={!territory || left === 0} onClick={() => place(left)}>
           All
         </button>
-        <button
-          disabled={!canUndo}
-          onClick={() => act({ type: 'undoPlacement', player })}
-        >
-          Undo
-        </button>
+        {undoPlacements && (
+          <button
+            disabled={!canUndo}
+            onClick={() => act({ type: 'undoPlacement', player })}
+          >
+            Undo
+          </button>
+        )}
         <button
           className={mustTrade ? 'primary' : canTrade ? 'pulse' : ''}
           disabled={hand.length === 0}

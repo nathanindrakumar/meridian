@@ -22,8 +22,8 @@ export function HowToPlay() {
       <ScreenHeader title="How to play" onBack={() => show('menu')} />
       <p>
         Own every territory to win. In a Quick game, 70% of the map is enough. Each turn
-        has three parts, and only the first is compulsory. When you’re done with one, tap
-        the next in the bar under the map.
+        has three parts, and only the first is compulsory. When you’re done attacking, tap
+        the next part in the bar under the map.
       </p>
 
       <h2>Your turn</h2>
@@ -31,7 +31,9 @@ export function HowToPlay() {
         <li>
           <strong>Reinforce.</strong> You get 1 army for every {territoriesPerArmy}{' '}
           territories you own, and never fewer than {minReinforcements}. Owning a whole
-          continent adds the number next to its name. Tap your land to place them.
+          continent adds the number next to its name. Tap your land to place them. The
+          attack starts after the last one, unless you have cards to trade. To take armies
+          back, turn on Undo in Settings.
         </li>
         <li>
           <strong>Attack.</strong> Tap your land, then a highlighted neighbour. Dashed

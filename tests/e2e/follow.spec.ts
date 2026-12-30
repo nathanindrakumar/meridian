@@ -209,7 +209,7 @@ test('a skip goes straight back, and the whole map keeps still', async ({ page }
   const own = page.getByRole('button', { name: /, Blue, \d+ arm/ }).first();
   await own.dispatchEvent('click');
   await tap(page, /^All/);
-  for (let step = 0; step < 3; step++) await nextStep(page).tap();
+  for (let step = 0; step < 2; step++) await nextStep(page).tap();
   const looks = await playUntil(page, isMyTurn);
   for (const now of looks) expect(now.sahara).toEqual(whole);
 });
