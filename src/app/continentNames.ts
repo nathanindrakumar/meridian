@@ -20,13 +20,8 @@ export interface ContinentName {
  */
 export const OnScreen = createContext<Point>([-Infinity, Infinity]);
 
-/** Roughly how wide a letter is, and the least space around a name. */
-const LETTER = 5;
+/** The least space around a name. */
 const AIR = 3;
-
-/** How wide a name is, with its bonus. */
-export const nameWidth = (name: string, bonus: number) =>
-  `${name} +${bonus}`.length * LETTER;
 
 /**
  * Where the middle of each name goes, from left to right.

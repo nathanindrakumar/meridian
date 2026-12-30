@@ -1,6 +1,6 @@
-import { useContext } from 'react';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import type { MapDefinition, Point } from '../core';
-import { nameWidth, OnScreen, slideNames } from './continentNames';
+import { OnScreen, slideNames } from './continentNames';
 import { isWide } from './shapes';
 
 interface Props {
@@ -12,9 +12,19 @@ interface Props {
 /** The continents' names and bonuses. On a wide map, they slide to stay on the screen. */
 export function ContinentNames({ map, place }: Props) {
   const onScreen = useContext(OnScreen);
-  const names = map.continents.map(({ id, name, bonus, labelPoint }) => ({
+  const group = useRef<SVGGElement>(null);
+  /** How wide each name is. That depends on the font, and every kind of phone has its own. */
+  const [widths, setWidths] = useState<number[]>([]);
+
+  // This runs before the browser shows anything, so nobody sees the names move.
+  useLayoutEffect(() => {
+    const texts = group.current?.querySelectorAll('text') ?? [];
+    setWidths(Array.from(texts, (text) => text.getComputedTextLength()));
+  }, [map]);
+
+  const names = map.continents.map(({ id, labelPoint }, index) => ({
     home: place(labelPoint),
-    width: nameWidth(name, bonus),
+    width: widths[index] ?? 0,
     badges: map.territories
       .filter((territory) => territory.continent === id)
       .map((territory) => place(territory.labelPoint)[0]),
@@ -24,9 +34,13 @@ export function ContinentNames({ map, place }: Props) {
     ? slideNames(names, onScreen)
     : names.map((it) => it.home[0]);
 
-  return map.continents.map(({ id, name, bonus }, index) => (
-    <text key={id} className="continent" x={places[index]} y={names[index]?.home[1]}>
-      {name} +{bonus}
-    </text>
-  ));
+  return (
+    <g ref={group}>
+      {map.continents.map(({ id, name, bonus }, index) => (
+        <text key={id} className="continent" x={places[index]} y={names[index]?.home[1]}>
+          {name} +{bonus}
+        </text>
+      ))}
+    </g>
+  );
 }
