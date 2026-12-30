@@ -21,9 +21,16 @@ const VARIANTS: Partial<RuleSet>[] = [
   { winPercent: 70, manualSetup: true, fortify: 'adjacent' },
 ];
 
-/** The game for a given number: 2 to 6 players, each with every rule variant. */
+/** The first card rules, which saved games can still have. */
+const FIRST_CARD_RULES: Partial<RuleSet> = { tradeValueStep: 5, spoilsTradeAt: 6 };
+
+/**
+ * The game for a given number: 2 to 6 players, each with every rule variant. Every other
+ * game has the first card rules.
+ */
 export function gameNumber(n: number): GameState {
-  return newGame(2 + (n % 5), n, VARIANTS[Math.floor(n / 5) % VARIANTS.length]);
+  const variant = VARIANTS[Math.floor(n / 5) % VARIANTS.length];
+  return newGame(2 + (n % 5), n, { ...variant, ...(n % 2 === 1 && FIRST_CARD_RULES) });
 }
 
 /** Plays random legal moves to the end, calling `visit` on every position. */

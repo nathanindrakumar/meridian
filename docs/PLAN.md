@@ -160,9 +160,10 @@ The game uses the classic rules below, with every number held in a `RuleSet` obj
 - The deck has one card per territory, split evenly across three original suits (Sun, Moon, Star), plus 2 wild cards.
 - A player earns at most one card per turn, and only if they conquered at least one territory that turn.
 - A valid set is three of one suit, one of each suit, or any two cards plus a wild.
-- Trade values escalate across the whole game: 4, 6, 8, 10, 12, 15, then +5 each time.
+- Trade values escalate across the whole game: 4, 6, 8, 10, 12, 15, and then every trade is worth 15.
 - If a traded card shows a territory the player owns, 2 extra armies go straight onto that territory (once per trade).
-- Eliminating a player transfers their cards. A player who then holds 6 or more must trade immediately until they hold 4 or fewer, and place those armies before continuing.
+- Eliminating a player transfers their cards, but they can't be traded until the start of the player's next turn.
+- These two limits stop one turn from sweeping the map. Playtesting showed that a big trade, plus cards captured and traded in the same turn, let one player knock out all the others at once. A game saved under the earlier rules (+5 after 15, and a forced trade on elimination) finishes under them.
 - Traded cards reshuffle into the deck when it runs out.
 
 **Attack**
@@ -445,7 +446,7 @@ The core is written test-first and runs in CI on every pull request; because all
 
 - Reinforcement maths: the minimum of 3, continent bonuses, and card trade values through the 8th trade.
 - Dice resolution with fixed seeds, including ties and one-die cases.
-- Card sets: every valid and invalid combination including wilds, the forced trade at 5 cards, and card transfer plus forced trade on elimination.
+- Card sets: every valid and invalid combination including wilds, the forced trade at 5 cards, and card transfer on elimination, with the trade waiting for the next turn.
 - Conquest minimum move-in, and fortify paths under both connected and classic rules.
 - Illegal actions throw specific errors: attacking from 1 army, attacking a non-neighbour, acting out of turn or in the wrong phase.
 - `GameState` survives `JSON.stringify` and `JSON.parse` unchanged.

@@ -1,6 +1,6 @@
 {
-  "description": "Six players with manual setup, classic fortify and a 70% win",
-  "options": {"mapId":"islet","seats":[{"name":"P1","color":"blue","kind":"human","difficulty":null},{"name":"P2","color":"vermillion","kind":"human","difficulty":null},{"name":"P3","color":"green","kind":"human","difficulty":null},{"name":"P4","color":"orange","kind":"human","difficulty":null},{"name":"P5","color":"purple","kind":"human","difficulty":null},{"name":"P6","color":"sky","kind":"human","difficulty":null}],"seed":395,"rules":{"manualSetup":true,"fortify":"adjacent","winPercent":70}},
+  "description": "Six players with manual setup, classic fortify, a 70% win and the first card rules",
+  "options": {"mapId":"islet","seats":[{"name":"P1","color":"blue","kind":"human","difficulty":null},{"name":"P2","color":"vermillion","kind":"human","difficulty":null},{"name":"P3","color":"green","kind":"human","difficulty":null},{"name":"P4","color":"orange","kind":"human","difficulty":null},{"name":"P5","color":"purple","kind":"human","difficulty":null},{"name":"P6","color":"sky","kind":"human","difficulty":null}],"seed":395,"rules":{"manualSetup":true,"fortify":"adjacent","winPercent":70,"tradeValueStep":5,"spoilsTradeAt":6}},
   "actions": [
     {"type":"place","player":0,"territory":"i11","count":1},
     {"type":"place","player":1,"territory":"i05","count":1},

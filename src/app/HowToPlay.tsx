@@ -60,9 +60,12 @@ export function HowToPlay() {
       </p>
       <p>
         The first trade of the game is worth {firstTrade} armies, then {list(laterTrades)}
-        , whoever makes it. A traded card that shows your own land puts{' '}
-        {tradeTerritoryBonus} more there. With {mustTradeAt} cards, you have to trade.
-        Knock a player out and you take their cards.
+        , whoever makes it. After that, every trade is worth {tradeValues.at(-1)}. A
+        traded card that shows your own land puts {tradeTerritoryBonus} more there. If you
+        start a turn with {mustTradeAt} or more cards, you have to trade.
+      </p>
+      <p>
+        Knock a player out and you take their cards. You can trade them on your next turn.
       </p>
 
       <h2>Handy to know</h2>

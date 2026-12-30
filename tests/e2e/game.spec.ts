@@ -343,6 +343,38 @@ test('tapping the sea clears the choice', async ({ page }) => {
   await expect(page.locator('[aria-pressed="true"]')).toHaveCount(0);
 });
 
+test('the suggested set shows straight away in a big hand', async ({
+  page,
+}, testInfo) => {
+  await openMenu(page);
+  await page.getByRole('button', { name: 'Quick start' }).tap();
+  await waitForMe(page);
+
+  // Knocking players out can leave someone with a lot of cards. Deal them into the save.
+  const save = await page.evaluate(() => {
+    const it = JSON.parse(localStorage.getItem('meridian.save')!);
+    it.game.players[it.game.currentPlayer].cards.push(...it.game.deck.splice(0, 14));
+    it.game.tradeCount = 9;
+    return JSON.stringify(it);
+  });
+  await page.addInitScript((text) => localStorage.setItem('meridian.save', text), save);
+  await page.reload();
+  await page.getByRole('button', { name: /^Resume/ }).tap();
+  await page.getByRole('button', { name: 'Cards 14' }).tap();
+
+  const picked = page.locator('.cards [aria-pressed="true"]');
+  await expect(picked).toHaveCount(3);
+  const row = (await page.locator('.cards').boundingBox())!;
+  // The third can stick out a little on a small phone, but it is easy to see.
+  const last = (await picked.last().boundingBox())!;
+  expect(last.x + last.width / 2).toBeLessThan(row.x + row.width);
+  await screenshot(page, testInfo, 'big-hand');
+
+  // The 10th trade is worth no more than the 6th.
+  await page.getByRole('button', { name: 'Trade for 15' }).tap();
+  await expect(page.getByRole('button', { name: 'Cards 11' })).toBeVisible();
+});
+
 test('a whole game against 3 Normal bots reaches the end', async ({ page }, testInfo) => {
   const shot = (name: string) => screenshot(page, testInfo, name);
   test.setTimeout(90_000);

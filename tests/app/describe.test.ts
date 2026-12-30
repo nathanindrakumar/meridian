@@ -55,6 +55,11 @@ describe('the game log', () => {
       'You took Larkspire from Green.',
       'You knocked Green out.',
     ]);
+
+    // The cards can't be traded until the next turn, so the log says where they went.
+    const withCards = (ids: string[]) => linesFor(giveCards(last, 1, ids), attack).at(-1);
+    expect(withCards(['i01'])).toBe('You knocked Green out and took 1 card.');
+    expect(withCards(['i01', 'i02'])).toBe('You knocked Green out and took 2 cards.');
   });
 
   it('reads naturally when it happens to you', () => {

@@ -45,12 +45,20 @@ const RECORDINGS: {
   },
   {
     file: 'six-players-all-options',
-    description: 'Six players with manual setup, classic fortify and a 70% win',
+    description:
+      'Six players with manual setup, classic fortify, a 70% win and the first card rules',
     options: {
       mapId: 'islet',
       seats: seats(6),
       seed: 395,
-      rules: { manualSetup: true, fortify: 'adjacent', winPercent: 70 },
+      // Games saved before the card rules changed still use the first ones.
+      rules: {
+        manualSetup: true,
+        fortify: 'adjacent',
+        winPercent: 70,
+        tradeValueStep: 5,
+        spoilsTradeAt: 6,
+      },
     },
   },
   {

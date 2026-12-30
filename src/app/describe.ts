@@ -83,9 +83,13 @@ export function describeEvents(game: GameState, events: GameEvent[]): string[] {
           );
         }
         break;
-      case 'playerEliminated':
-        lines.push(`${player(event.by)} knocked ${object(event.player)} out.`);
+      case 'playerEliminated': {
+        const { by, player: loser, cardsTaken: taken } = event;
+        const cards = taken === 1 ? '1 card' : `${taken} cards`;
+        const loot = taken === 0 ? '' : ` and took ${cards}`;
+        lines.push(`${player(by)} knocked ${object(loser)} out${loot}.`);
         break;
+      }
       case 'gameWon':
         lines.push(`${who} won the game.`);
         break;
