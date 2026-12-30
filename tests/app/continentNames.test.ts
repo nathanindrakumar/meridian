@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nameWidth, slideNames, type ContinentName } from '../../src/app/continentNames';
+import { slideNames, type ContinentName } from '../../src/app/continentNames';
 import { isWide } from '../../src/app/shapes';
 import { getMap, MAPS, type Point } from '../../src/core';
 
@@ -72,7 +72,8 @@ describe.each(MAPS.filter(isWide).map((map) => [map.name, map] as const))(
     it('all show in any view as wide as a phone starts with', () => {
       const names = map.continents.map(({ id, name, bonus, labelPoint: [x, y] }) => ({
         home: [x * size[0], y * size[1]] as Point,
-        width: nameWidth(name, bonus),
+        // Wider than in any font that a phone is likely to have.
+        width: `${name} +${bonus}`.length * 6,
         badges: map.territories
           .filter((territory) => territory.continent === id)
           .map((territory) => territory.labelPoint[0] * size[0]),
