@@ -343,9 +343,10 @@ function eliminate(draft: GameState, loser: number, events: GameEvent[]): void {
   player.alive = false;
 }
 
-/** After an elimination, a player with too many cards must trade before carrying on. */
+/** Under some rules, a player with too many cards after an elimination must trade first. */
 function checkSpoils(draft: GameState, events: GameEvent[]): void {
-  if (currentPlayer(draft).cards.length >= draft.rules.spoilsTradeAt) {
+  const { spoilsTradeAt } = draft.rules;
+  if (spoilsTradeAt !== null && currentPlayer(draft).cards.length >= spoilsTradeAt) {
     setPhase(draft, 'spoils', events);
   }
 }

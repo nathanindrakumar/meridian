@@ -36,9 +36,14 @@ describe('card sets', () => {
   });
 });
 
-it('trade values rise through the 8th trade and beyond', () => {
-  const values = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => tradeValue(DEFAULT_RULES, n));
-  expect(values).toEqual([4, 6, 8, 10, 12, 15, 20, 25, 30]);
+it('trade values rise up to the 6th trade, and then stay the same', () => {
+  const values = [0, 1, 2, 3, 4, 5, 6, 7, 40].map((n) => tradeValue(DEFAULT_RULES, n));
+  expect(values).toEqual([4, 6, 8, 10, 12, 15, 15, 15, 15]);
+});
+
+it('trade values go on rising in a game that started under the old rules', () => {
+  const old = { ...DEFAULT_RULES, tradeValueStep: 5 };
+  expect([5, 6, 7, 8].map((n) => tradeValue(old, n))).toEqual([15, 20, 25, 30]);
 });
 
 describe('trading in the reinforce phase', () => {

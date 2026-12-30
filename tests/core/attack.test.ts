@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyAction,
+  DEFAULT_RULES,
   legalActions,
   resolveRoll,
   type Action,
   type GameState,
+  type RuleSet,
 } from '../../src/core';
 import { deepFreeze, giveCards, play, position, rngForDice } from '../helpers/game';
 
@@ -181,11 +183,15 @@ describe('blitz', () => {
 
 describe('eliminating a player', () => {
   /** Player 0 is about to take i02, the last territory player 1 has. */
-  const lastStand = (mine: string[], theirs: string[]): GameState => {
+  const lastStand = (
+    mine: string[],
+    theirs: string[],
+    rules: RuleSet = DEFAULT_RULES,
+  ): GameState => {
     const base = position(
       3,
       { i01: [0, 10], i02: [1, 1] },
-      { rng: rngForDice(6, 6, 6, 1) },
+      { rng: rngForDice(6, 6, 6, 1), rules },
     );
     return giveCards(giveCards(base, 0, mine), 1, theirs);
   };
@@ -205,14 +211,55 @@ describe('eliminating a player', () => {
     expect(state.phase).toBe('attack');
   });
 
-  it('does not force a trade at 5 cards', () => {
-    const state = lastStand(['i01', 'i02', 'i03'], ['i04', 'i05']);
+  it('keeps the captured cards until the next turn, however many there are', () => {
+    const mine = ['i01', 'i02', 'i03', 'i04'];
+    const state = lastStand(mine, ['i05', 'i06', 'i07', 'i08']);
+    const trade: Action = { type: 'trade', player: 0, cards: ['i01', 'i02', 'i03'] };
+    const after = play(state, take, moveIn).state;
+    expect(after).toMatchObject({ phase: 'attack', armiesToPlace: 0, tradeCount: 0 });
+    expect(after.players[0]!.cards).toHaveLength(8);
+    expect(legalActions(after).some((move) => move.type === 'trade')).toBe(false);
+    expect(() => applyAction(after, trade)).toThrow(
+      expect.objectContaining({ code: 'wrong-phase' }),
+    );
+
+    // The other player who is left has a turn, and then the cards have to be traded.
+    const skip = (player: number): Action => ({ type: 'endPhase', player });
+    const theirs = play(after, skip(0), skip(0)).state;
+    expect(theirs).toMatchObject({ phase: 'reinforce', currentPlayer: 2 });
+    const next = play(
+      theirs,
+      { type: 'place', player: 2, territory: 'i12', count: theirs.armiesToPlace },
+      skip(2),
+      skip(2),
+      skip(2),
+    ).state;
+    expect(next).toMatchObject({ phase: 'reinforce', currentPlayer: 0 });
+    // One more for taking a territory. 9 cards need two trades: 9 to 6, then 6 to 3.
+    expect(next.players[0]!.cards).toHaveLength(9);
+    const traded = play(
+      { ...next, armiesToPlace: 0 },
+      trade,
+      { type: 'trade', player: 0, cards: ['i04', 'i05', 'i06'] },
+      { type: 'place', player: 0, territory: 'i01', count: 10 },
+      skip(0),
+    ).state;
+    expect(traded).toMatchObject({ phase: 'attack', tradeCount: 2 });
+  });
+
+  // Captured cards used to be traded at once. Saved games keep
+  // the rules that they started with.
+  const AT_ONCE: RuleSet = { ...DEFAULT_RULES, spoilsTradeAt: 6 };
+
+  it('does not force a trade at 5 cards, under the old rules', () => {
+    const state = lastStand(['i01', 'i02', 'i03'], ['i04', 'i05'], AT_ONCE);
     expect(play(state, take, moveIn).state.phase).toBe('attack');
   });
 
-  it('forces trades from 6 cards until 4 or fewer are left, then goes back to attacking', () => {
+  it('forces trades from 6 cards until 4 or fewer are left, under the old rules', () => {
     // 8 cards need two trades: 8 to 5, then 5 to 2.
-    const state = lastStand(['i01', 'i02', 'i03', 'i04'], ['i05', 'i06', 'i07', 'i08']);
+    const theirs = ['i05', 'i06', 'i07', 'i08'];
+    const state = lastStand(['i01', 'i02', 'i03', 'i04'], theirs, AT_ONCE);
     const spoils = play(state, take, moveIn).state;
     expect(spoils).toMatchObject({ phase: 'spoils', armiesToPlace: 0 });
     expect(legalActions(spoils).every((move) => move.type === 'trade')).toBe(true);
@@ -249,7 +296,7 @@ describe('eliminating a player', () => {
   });
 
   it('allows no optional trade once 4 or fewer cards are left', () => {
-    const state = lastStand(['i01', 'i04', 'i07'], ['i02', 'i05', 'i08']);
+    const state = lastStand(['i01', 'i04', 'i07'], ['i02', 'i05', 'i08'], AT_ONCE);
     const after = play(state, take, moveIn, {
       type: 'trade',
       player: 0,

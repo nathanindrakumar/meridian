@@ -118,7 +118,7 @@ export interface Player {
  * - attack: attack any number of times.
  * - occupy: a territory was just conquered. Choose how many armies move in.
  * - spoils: an elimination left the player with too many cards. Trade them in and
- *   place the armies, then carry on attacking.
+ *   place the armies, then carry on attacking. Only if the rules set `spoilsTradeAt`.
  * - fortify: move armies once, or skip.
  * - gameOver: someone has won.
  */
@@ -163,9 +163,12 @@ export interface RuleSet {
   tradeTerritoryBonus: number;
   /** Holding this many cards in the reinforce phase means trading is compulsory. */
   mustTradeAt: number;
-  /** Holding this many after an elimination means trading at once... */
-  spoilsTradeAt: number;
-  /** ...until this many or fewer are left. */
+  /**
+   * Holding this many after an elimination means trading at once. With null, captured
+   * cards wait for the player's next turn. Games saved before that rule still have 6.
+   */
+  spoilsTradeAt: number | null;
+  /** Trading at once goes on until this many or fewer are left. */
   spoilsTradeDownTo: number;
 
   maxAttackDice: number;

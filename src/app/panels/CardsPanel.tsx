@@ -25,7 +25,12 @@ export function CardsPanel({ game, onClose }: { game: GameState; onClose: () => 
   const [picked, setPicked] = useState<Card[]>(() => suggestSet(game) ?? []);
 
   const player = game.currentPlayer;
-  const hand = game.players[player]?.cards ?? [];
+  // Those three come first, so that they show in a big hand too. The order is set once,
+  // when the panel opens, so that no card moves away under a finger.
+  const [hand] = useState<Card[]>(() => {
+    const cards = game.players[player]?.cards ?? [];
+    return [...picked, ...cards.filter((card) => !picked.includes(card))];
+  });
   const allowed =
     isValidSet(picked) && legalActions(game).some((move) => move.type === 'trade');
 
