@@ -96,11 +96,11 @@ describe('sea routes', () => {
     ]);
     // The other way round is the same route.
     expect(routeLines(apart(true), ['i02', 'i01'])).toHaveLength(2);
-    // Meridian doesn't wrap. On Earth, two routes cross the Pacific.
+    // Meridian doesn't wrap. On Earth, only Alaska to Chukotka crosses the Pacific.
     const count = (id: string) =>
       getMap(id).seaRoutes.filter((route) => routeLines(getMap(id), route).length === 2);
     expect(count('meridian-world')).toHaveLength(0);
-    expect(count('earth')).toHaveLength(2);
+    expect(count('earth')).toHaveLength(1);
   });
 });
 

@@ -341,11 +341,12 @@ def hidden(points, width, other, other_width, owners, ends, needed=ROUTE_SHOWN):
     return too_little + crosses.mean(axis=1) * length
 
 
-def place_labels(islands, names, fixed, size, routes=()):
+def place_labels(islands, names, fixed, size, routes=(), rows=()):
     """Picks a spot in every territory, so that badges and names stay clear of each other.
 
     `fixed` has the names of the continents, which stay where the settings put them. The
-    labels also keep off the sea `routes`, which are pairs of positions in `names`.
+    labels also keep off the sea `routes`, which are pairs of positions in `names`, and off
+    the `rows`: the heights at which names slide from side to side.
     """
     regions = [name_width(name) * REGION_SIZE for name, _ in fixed]
     widths = np.array([name_width(name) for name in names] + regions)
@@ -380,6 +381,11 @@ def place_labels(islands, names, fixed, size, routes=()):
         over = np.maximum(widths[index] / 2 + AIR - np.minimum(x, width - x), 0)
         over += np.maximum(mapfile.BADGE + mapfile.BADGE_UP - y, 0)
         over += np.maximum(y + 0.06 - height, 0)
+        for row in rows:
+            top, bottom = row - NAME_HEIGHT / 2 - AIR, row + NAME_HEIGHT / 2 + AIR
+            highest = y - mapfile.BADGE_UP - mapfile.BADGE
+            lowest = y + NAME_DOWN + NAME_HEIGHT / 2
+            over += np.maximum(np.minimum(lowest - top, bottom - highest), 0)
         spots.append(points)
         scores.append(score + 10 * over)
 
@@ -438,5 +444,10 @@ def generate(settings):
     fixed = [(f"{c['name']} +{c['bonus']}", c["label"]) for c in settings["continents"]]
     routes = pairs_in(settings, "sea_routes", names)
     size = mapfile.size_of(settings["aspect_ratio"], settings.get("grid_width", mapfile.GRID))
-    labels = place_labels(islands, names, fixed, size, routes)
+    rows = ()
+    if settings["aspect_ratio"] > 1:
+        # On a wide map, the game slides the names of continents along their row. So keep all
+        # of the row clear, and not only the spots where the names start.
+        fixed, rows = [], sorted({y for _, (_, y) in fixed})
+    labels = place_labels(islands, names, fixed, size, routes, rows)
     return mapfile.build(settings, islands, labels)

@@ -120,6 +120,13 @@ export function between(from: View, to: View, progress: number): View {
   };
 }
 
+/** The part of the map that is on the screen, from left to right. */
+export function stretchOnScreen(view: View, [width]: Point, frame: Point): Point {
+  const middle = view.x + width / view.scale / 2;
+  const reach = frame[0] / view.scale / 2;
+  return [Math.max(middle - reach, 0), Math.min(middle + reach, width)];
+}
+
 /** The view as SVG's viewBox attribute, which picks the part of a drawing to show. */
 export function viewBox({ x, y, scale }: View, [width, height]: Point): string {
   return `${x} ${y} ${width / scale} ${height / scale}`;

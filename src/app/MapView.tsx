@@ -3,6 +3,7 @@ import { getMap, type GameState, type Point, type Territory } from '../core';
 import { BattleEffects } from './BattleEffects';
 import { diceOf } from './battle';
 import { turnOf, type BotMove } from './botMove';
+import { ContinentNames } from './ContinentNames';
 import { territoryLabel } from './describe';
 import {
   badgeBox,
@@ -166,14 +167,7 @@ export function MapView({ game }: { game: GameState }) {
       })}
 
       <path className="continent-border" d={borders} />
-      {map.continents.map(({ id, name, bonus, labelPoint }) => {
-        const [x, y] = place(labelPoint);
-        return (
-          <text key={id} className="continent" x={x} y={y}>
-            {name} +{bonus}
-          </text>
-        );
-      })}
+      <ContinentNames map={map} place={place} />
 
       {/* SVG has no z-index: later shapes cover earlier ones. So outlines come last. */}
       {map.territories

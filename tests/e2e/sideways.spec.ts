@@ -1,5 +1,7 @@
 /** Turning the phone on its side, which gives a wide map like Earth more room. */
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import type { MapDefinition } from '../../src/core';
 import {
   expectNoScrolling,
   namesOnMap,
@@ -99,6 +101,124 @@ test('Earth starts zoomed in on an upright phone, and shows it all sideways', as
 
   await turnPhone(page);
   await expect.poll(async () => (await measure(page)).size).toBeCloseTo(upright.size, 1);
+});
+
+/** The names of continents that have a badge on the screen, and those that show in full. */
+async function continents(page: Page) {
+  return page.locator('.map-area').evaluate((area) => {
+    const inside = area.getBoundingClientRect();
+    const button = area.querySelector('.zoom-button')?.getBoundingClientRect();
+    const territories = [...area.querySelectorAll('[role="button"]')].map(
+      (it) => it.getAttribute('aria-label')!.split(',')[0]!,
+    );
+    const badges = [...area.querySelectorAll('.label circle')];
+    const onScreen = territories.filter((_, index) => {
+      const { left, right } = badges[index]!.getBoundingClientRect();
+      const middle = (left + right) / 2;
+      return middle > inside.left + 1 && middle < inside.right - 1;
+    });
+    const boxes = [...area.querySelectorAll('.continent')].map((it) => ({
+      name: it.textContent!.replace(/ \+\d+$/, ''),
+      box: it.getBoundingClientRect(),
+    }));
+    const overlap = (a: DOMRect, b: DOMRect) =>
+      a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    return {
+      onScreen,
+      full: boxes
+        .filter(({ box }) => box.left >= inside.left && box.right <= inside.right)
+        .filter(({ box }) => !button || !overlap(box, button))
+        .map(({ name }) => name),
+      clashes: boxes.filter(({ box, name }) =>
+        boxes.some((other) => other.name < name && overlap(other.box, box)),
+      ).length,
+    };
+  });
+}
+
+const EARTH = JSON.parse(readFileSync('src/maps/earth.json', 'utf8')) as MapDefinition;
+/** Which continents on Earth these territories are in. */
+const continentsOf = (names: string[]) =>
+  EARTH.continents
+    .filter(({ id }) =>
+      EARTH.territories.some((it) => it.continent === id && names.includes(it.name)),
+    )
+    .map(({ name }) => name);
+
+test('the names of continents stay on the screen while Earth is zoomed in', async ({
+  page,
+}, testInfo) => {
+  await start(page, 'Earth');
+  const check = async () => {
+    const { onScreen, full, clashes } = await continents(page);
+    expect(full).toEqual(expect.arrayContaining(continentsOf(onScreen)));
+    expect(clashes).toBe(0);
+    return continentsOf(onScreen);
+  };
+  expect(await check()).toEqual(
+    expect.arrayContaining(['North America', 'South America', 'Europe', 'Africa']),
+  );
+  await screenshot(page, testInfo, 'earth-names');
+
+  // In Safari, its bars leave less height, so the button is closer to the names.
+  const phone = page.viewportSize()!;
+  await page.setViewportSize({ ...phone, height: phone.height - 114 });
+  await expect.poll(async () => (await continents(page)).full.length).toBeGreaterThan(3);
+  await check();
+  await page.setViewportSize(phone);
+  await check();
+
+  // From one end of the map to the other.
+  const { x, y, width, height } = (await page.locator('.map-area').boundingBox())!;
+  const drag = async (distance: number) => {
+    const from = distance > 0 ? x + 20 : x + width - 20;
+    await page.mouse.move(from, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from + distance / 2, y + height / 2);
+    await page.mouse.move(from + distance, y + height / 2);
+    await page.mouse.up();
+  };
+  for (let i = 0; i < 4; i++) await drag(width - 40);
+  const seen = new Set(await check());
+  for (let i = 0; i < 20; i++) {
+    await drag(-50);
+    for (const name of await check()) seen.add(name);
+  }
+  expect(seen.size).toBe(6);
+
+  // All of them have room when the whole map shows, and after turning the phone there and
+  // back, they are on the screen again.
+  await tap(page, 'Whole map');
+  await expect.poll(async () => (await check()).length).toBe(6);
+  await turnPhone(page);
+  // Sideways, there is nothing to zoom. Wait for that, or the browser may miss the turn.
+  await expect(page.getByRole('button', { name: 'Zoom in' })).toHaveCount(0);
+  expect((await check()).length).toBe(6);
+  await turnPhone(page);
+  await expect(page.getByRole('button', { name: 'Whole map' })).toBeVisible();
+  await check();
+});
+
+test('Earth never shows whole for a moment before it zooms in', async ({ page }) => {
+  await start(page, 'Earth');
+  await turnPhone(page);
+  await expect(page.getByRole('button', { name: 'Whole map' })).toHaveCount(0);
+  // Note what is drawn in every frame while the phone turns back.
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { seen: string[] }).seen = seen;
+    const watch = () => {
+      const map = document.querySelector('svg.map');
+      if (map && innerWidth < innerHeight) seen.push(map.getAttribute('viewBox') ?? '');
+      requestAnimationFrame(watch);
+    };
+    watch();
+  });
+  await turnPhone(page);
+  await expect(page.getByRole('button', { name: 'Whole map' })).toBeVisible();
+  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+  expect(seen.length).toBeGreaterThan(0);
+  expect(seen.filter((view) => view.startsWith('0 0 600'))).toEqual([]);
 });
 
 test('only wide maps start zoomed in', async ({ page }) => {

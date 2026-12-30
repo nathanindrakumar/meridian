@@ -6,7 +6,7 @@ id = "earth"
 name = "Earth"
 description = "Six continents, all the way round."
 kind = "realistic"
-version = 1
+version = 2
 aspect_ratio = 1.65
 grid_width = 600  # Twice as wide as the other maps, so x runs from 0 to 2 below.
 wraps = true  # The left edge of the map meets the right one.
@@ -29,7 +29,6 @@ sea_routes = [
   ["Sunda", "Papua"],
   ["Sunda", "Outback"],
   ["Papua", "Tasman"],
-  ["Tasman", "Patagonia"],
 ]
 
 [view]
@@ -72,11 +71,14 @@ apart = [
   ["Steppe", "Ganges", 0.017],
 ]
 
+# The names are in two rows, above the land and below it, and mapgen.py keeps
+# badges out of both. The game slides them along their row, so that they stay on the screen
+# while the map is zoomed in.
 [[continents]]
 id = "north-america"
 name = "North America"
 bonus = 5
-label = [0.22, 0.09]
+label = [0.22, 0.04]
 territories = [
   { name = "Alaska", land = ["US-AK"] },
   { name = "Yukon", land = ["CA-YT", "CA-NT", "CA-NU"] },
@@ -92,7 +94,7 @@ territories = [
 id = "south-america"
 name = "South America"
 bonus = 3
-label = [0.24, 0.88]
+label = [0.79, 1.017]
 territories = [
   { name = "Orinoco", land = ["COL", "VEN", "GUY", "SUR", "GUF"] },
   { name = "Andes", size = 1.3, land = ["ECU", "PER", "BOL"] },
@@ -105,7 +107,7 @@ territories = [
 id = "europe"
 name = "Europe"
 bonus = 4
-label = [1.05, 0.1]
+label = [1.05, 0.04]
 territories = [
   { name = "British Isles", scale = 1.35, move = [-0.012, -0.008], land = ["GBR", "IRL"] },
   { name = "Scandinavia", land = ["NOR", "SWE", "FIN", "DNK", "ISL", "EST", "LVA", "LTU"] },
@@ -119,7 +121,7 @@ territories = [
 id = "africa"
 name = "Africa"
 bonus = 4
-label = [0.88, 0.95]
+label = [1.1, 1.017]
 territories = [
   { name = "Sahara", land = ["MAR", "SAH", "DZA", "TUN", "LBY", "MRT", "MLI", "NER"] },
   { name = "Nile", land = ["EGY", "SDN", "TCD"] },
@@ -134,7 +136,7 @@ territories = [
 id = "asia"
 name = "Asia"
 bonus = 8
-label = [1.7, 0.1]
+label = [1.7, 0.04]
 territories = [
   { name = "Siberia", land = ["RUS"] },
   { name = "Chukotka", land = ["RU-SA", "RU-CHU", "RU-KAM", "RU-MAG", "RU-KHA", "RU-SAK"] },
@@ -154,7 +156,7 @@ territories = [
 id = "oceania"
 name = "Oceania"
 bonus = 2
-label = [1.62, 1.1]
+label = [1.62, 1.017]
 territories = [
   { name = "Sunda", land = ["IDN", "MYS", "BRN", "SGP", "PHL", "TLS"] },
   { name = "Papua", land = ["PNG", "ID-PA", "ID-PB"] },
