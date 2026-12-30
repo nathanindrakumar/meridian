@@ -5,7 +5,6 @@ import type { MapDefinition } from '../../src/core';
 import {
   expectNoScrolling,
   namesOnMap,
-  nextStep,
   openMenu,
   playTurn,
   screenshot,
@@ -298,7 +297,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await territories(page, 'Blue').first().dispatchEvent('click');
     await tap(page, /^All/);
     await isBeside();
-    await nextStep(page).tap();
     // The last of these that can attack is as good as any.
     for (const own of await territories(page, 'Blue').all()) {
       await own.dispatchEvent('click');

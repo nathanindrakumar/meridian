@@ -12,6 +12,7 @@ it('starts with the defaults from the plan', () => {
   expect(readSettings()).toEqual({
     botSpeed: 'normal',
     showOdds: true,
+    undoPlacements: false,
     confirmEndPhase: false,
     appearance: 'system',
   });
@@ -33,7 +34,13 @@ it('replaces anything it doesn’t recognise with the default', () => {
   const [key] = items.keys();
   items.set(
     key!,
-    JSON.stringify({ appearance: 'dark', botSpeed: 'warp', showOdds: 'yes', junk: 1 }),
+    JSON.stringify({
+      appearance: 'dark',
+      botSpeed: 'warp',
+      showOdds: 'yes',
+      undoPlacements: 1,
+      junk: 1,
+    }),
   );
   expect(readSettings()).toEqual({ ...DEFAULT_SETTINGS, appearance: 'dark' });
   items.set(key!, 'oops');

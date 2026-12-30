@@ -4,7 +4,8 @@ import { useGameStore } from './store';
 
 export function SettingsScreen() {
   const show = useGameStore((store) => store.show);
-  const { botSpeed, showOdds, confirmEndPhase, appearance, change } = useSettings();
+  const { botSpeed, showOdds, undoPlacements, confirmEndPhase, appearance, change } =
+    useSettings();
   return (
     <main className="screen">
       <ScreenHeader title="Settings" onBack={() => show('menu')} />
@@ -26,6 +27,12 @@ export function SettingsScreen() {
         hint="Show your chance of winning before you attack."
         value={showOdds}
         onChange={(showOdds) => change({ showOdds })}
+      />
+      <Toggle
+        label="Undo when placing armies"
+        hint="The attack then waits until you tap Attack."
+        value={undoPlacements}
+        onChange={(undoPlacements) => change({ undoPlacements })}
       />
       <Toggle
         label="Confirm before the next phase"

@@ -114,6 +114,8 @@ export async function playTurn(
       await tapLabel(own.first());
       const all = page.getByRole('button', { name: /^All/ });
       if (await all.isEnabled()) await all.tap();
+      // The attack starts by itself, unless there is another set to trade first.
+      return;
     }
   }
   if (/Attack/.test(text)) {

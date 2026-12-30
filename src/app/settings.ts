@@ -10,6 +10,11 @@ export interface Settings {
   botSpeed: (typeof BOT_SPEEDS)[number];
   /** Whether the attack panel shows the chance of winning. */
   showOdds: boolean;
+  /**
+   * Whether placed armies can be taken back. The game then waits after the last one.
+   * Otherwise the attack starts straight away.
+   */
+  undoPlacements: boolean;
   confirmEndPhase: boolean;
   appearance: (typeof APPEARANCES)[number];
 }
@@ -17,6 +22,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   botSpeed: 'normal',
   showOdds: true,
+  undoPlacements: false,
   confirmEndPhase: false,
   appearance: 'system',
 };
@@ -26,14 +32,16 @@ const KEY = 'meridian.settings';
 /** Reads the settings, using the default for any that are missing or make no sense. */
 export function readSettings(): Settings {
   const found = (parse(readText(KEY) ?? '') ?? {}) as Partial<Settings>;
-  const { botSpeed, showOdds, confirmEndPhase, appearance } = DEFAULT_SETTINGS;
+  const { botSpeed, appearance } = DEFAULT_SETTINGS;
+  const onOrOff = (key: 'showOdds' | 'undoPlacements' | 'confirmEndPhase') => {
+    const value = found[key];
+    return typeof value === 'boolean' ? value : DEFAULT_SETTINGS[key];
+  };
   return {
     botSpeed: BOT_SPEEDS.find((speed) => speed === found.botSpeed) ?? botSpeed,
-    showOdds: typeof found.showOdds === 'boolean' ? found.showOdds : showOdds,
-    confirmEndPhase:
-      typeof found.confirmEndPhase === 'boolean'
-        ? found.confirmEndPhase
-        : confirmEndPhase,
+    showOdds: onOrOff('showOdds'),
+    undoPlacements: onOrOff('undoPlacements'),
+    confirmEndPhase: onOrOff('confirmEndPhase'),
     appearance: APPEARANCES.find((each) => each === found.appearance) ?? appearance,
   };
 }

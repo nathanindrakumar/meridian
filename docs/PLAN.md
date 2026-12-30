@@ -153,7 +153,7 @@ The game uses the classic rules below, with every number held in a `RuleSet` obj
 - Base armies = max(3, ⌊territories owned ÷ 3⌋).
 - Add the bonus for each continent owned outright (values live in the map file).
 - Add any card trade. A player holding 5 or more cards at the start of their turn must trade.
-- All armies must be placed before attacking. Placements can be undone until the phase ends.
+- All armies must be placed before attacking. Placements can be undone until the phase ends. The app offers this only when Undo is on in Settings, because otherwise the phase ends with the last army.
 
 **Cards**
 
@@ -317,7 +317,7 @@ Player colours come from the Okabe-Ito colourblind-safe set. Owned territories u
 
 **Interactions**
 
-- Reinforce: tap your territory to add 1 army. Long-press opens a stepper with +5 and All. An Undo button reverts placements. The Cards button pulses when a trade is possible and turns solid when it is mandatory.
+- Reinforce: tap your territory to add 1 army. Long-press opens a stepper with +5 and All. Placing the last army starts the attack straight away, unless there are cards to trade, because it is too late for that afterwards. With the "Undo when placing armies" setting on, an Undo button reverts placements, and the attack waits for a tap on Attack. The Cards button pulses when a trade is possible and turns solid when it is mandatory.
 - Attack: tap your territory (2+ armies). Valid targets highlight and everything else dims. Tap a target and the panel shows both army counts, the win probability for a blitz, a dice-count picker, and Roll and Blitz buttons. After a conquest, a slider (defaulting to the maximum) sets how many armies move in.
 - Fortify: tap the source, and reachable territories highlight. Tap the destination, set the slider and confirm, which ends the turn. Until then, tapping Attack in the phase bar goes back to attacking.
 - Tapping the sea clears the selection.
@@ -435,6 +435,7 @@ Sources: [WebKit storage policy](https://webkit.org/?p=14403), [Ionic on the 7-d
 | --- | --- | --- |
 | AI speed | Normal, Fast, Instant | Normal |
 | Battle odds in attack panel | On, Off | On |
+| Undo when placing armies | On, Off | Off |
 | Confirm before the next phase | On, Off | Off |
 | Appearance | System, Light, Dark | System |
 

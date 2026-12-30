@@ -147,9 +147,17 @@ for (const colorScheme of ['light', 'dark'] as const) {
   });
 }
 
+/** Switches Undo on or off in Settings, starting from the menu and ending there. */
+async function toggleUndo(page: Page): Promise<void> {
+  await tap(page, 'Settings');
+  await page.getByRole('switch', { name: /Undo/ }).tap();
+  await tap(page, 'Back');
+}
+
 /**
  * Taps every territory in turn. Each one has to show its name and no other, with no army
- * badge in front of any part of it.
+ * badge in front of any part of it. Undo has to be on, because these taps also place
+ * armies, and the last one would start the attack.
  */
 async function expectReadableNames(page: Page): Promise<void> {
   // With less motion, a refused tap blinks and doesn't shake, so everything stays put.
@@ -207,6 +215,7 @@ for (const name of [
     const shot = (mode: string) =>
       screenshot(page, testInfo, `${name.toLowerCase().replaceAll(' ', '-')}-${mode}`);
     await openMenu(page, 0.4);
+    await toggleUndo(page);
     await tap(page, 'New game');
     await tap(page, /Change$/);
     await page.getByRole('button', { name: new RegExp(`^${name}`) }).tap();
@@ -218,6 +227,10 @@ for (const name of [
     await page.emulateMedia({ colorScheme: 'dark' });
     await shot('dark');
     await expectReadableNames(page);
+    // Play on without Undo, as most people will.
+    await tap(page, 'Menu');
+    await toggleUndo(page);
+    await tap(page, /^Resume/);
     // A wide map starts zoomed in, with some of the territories off the screen.
     if (name === 'Earth') await tap(page, 'Whole map');
 
@@ -237,7 +250,6 @@ test('closing the app in the middle of an attack loses nothing', async ({ page }
   await waitForMe(page);
   await page.getByRole('button', { name: /^Winterdeep/ }).tap();
   await tap(page, /^All/);
-  await nextStep(page).tap();
   await page.getByRole('button', { name: /^Winterdeep/ }).tap();
   await page.getByRole('button', { name: /^Fennimoor/ }).tap();
   await tap(page, 'Blitz');
@@ -276,6 +288,7 @@ test('settings take effect, and are still there after a reload', async ({ page }
   await page.getByText('Dark', { exact: true }).tap();
   await page.getByRole('switch', { name: /Battle odds/ }).tap();
   await page.getByRole('switch', { name: /Confirm/ }).tap();
+  await page.getByRole('switch', { name: /Undo/ }).tap();
   await page.reload();
 
   const background = (color: string) =>
@@ -288,6 +301,7 @@ test('settings take effect, and are still there after a reload', async ({ page }
   );
   await tap(page, 'Settings');
   await expect(page.getByRole('radio', { name: 'Instant' })).toBeChecked();
+  await expect(page.getByRole('switch', { name: /Undo/ })).toBeChecked();
   await page.getByText('Light', { exact: true }).tap();
   await background('rgb(244, 242, 237)');
   // "Light" and "Dark" win over the phone's own setting, and "System" follows it.
@@ -302,7 +316,7 @@ test('settings take effect, and are still there after a reload', async ({ page }
   await expect(phase(page)).toHaveText(/^Reinforce/, { timeout: 1000 });
   await page.getByRole('button', { name: /^Winterdeep/ }).tap();
   await tap(page, /^All/);
-  // Confirm: the first tap only asks.
+  // Undo: the game waits here. Confirm: the first tap only asks.
   await nextStep(page).tap();
   const question = page.getByRole('dialog');
   await expect(question).toHaveText(/End the reinforce phase/);

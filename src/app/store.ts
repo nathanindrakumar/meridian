@@ -10,6 +10,7 @@ import {
   applyAction,
   chooseAction,
   createGame,
+  legalActions,
   RuleError,
   STANDARD_MAP,
   type Action,
@@ -23,6 +24,7 @@ import { botMoveFrom, type BotMove } from './botMove';
 import { describeEvents } from './describe';
 import { haptic } from './haptic';
 import { clearSave, readSave, writeSave } from './save';
+import { useSettings } from './settings';
 import { NOTHING, tapTerritory, type Selection } from './taps';
 
 /** Which screen is showing. */
@@ -153,6 +155,16 @@ function advance(
   };
 }
 
+/**
+ * Whether every army is placed and all that is left is to attack. While there are cards to
+ * trade that is up to the player, because it is too late for that once the attack starts.
+ */
+function isDonePlacing(game: GameState): boolean {
+  if (game.phase !== 'reinforce' && game.phase !== 'spoils') return false;
+  const moves = legalActions(game).map((move) => move.type);
+  return moves.includes('endPhase') && !moves.includes('trade');
+}
+
 /** Nothing picked, and no battle, bot's move or refused tap to show. */
 const EMPTY_MAP = { selection: NOTHING, battle: null, botMove: null, refusal: null };
 
@@ -197,7 +209,13 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     const { game } = get();
     if (!game || isBotTurn(game) || isHandoff(get())) return;
     try {
-      const next = advance(game, get(), action);
+      let next = advance(game, get(), action);
+      // Go straight on to the attack, unless the player wants the chance to undo.
+      const { undoPlacements } = useSettings.getState();
+      if (!undoPlacements && next.game && isDonePlacing(next.game)) {
+        const { currentPlayer: player } = next.game;
+        next = advance(next.game, next, { type: 'endPhase', player });
+      }
       set({ ...next, botMove: null, refusal: null });
       haptic(next.game?.phase === 'occupy' ? 'conquered' : 'tap');
     } catch (error) {
