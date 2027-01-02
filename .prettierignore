@@ -10,4 +10,5 @@ src/maps/*.json
 tools/mapgen/land/
 # The daily puzzle prototype. index.html and data.json are generated.
 daily-puzzle/*.html
+public/daily/index.html
 daily-puzzle/puzzles/data.json

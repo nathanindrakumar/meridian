@@ -394,10 +394,12 @@ const ticker = setInterval(() => {
   if (seconds % 5 === 0) save();
 }, 1000);
 
+/* Always the live address, also when the page is open somewhere else. */
+const LINK = 'https://meridian.nathan-indrakumar.workers.dev/daily/';
 function shareText() {
   const name = puzzle.daily ? `Daymarch ${puzzle.number}` : `Daymarch level ${puzzle.number}`;
   const help = hints ? `${hints} ${hints === 1 ? 'hint' : 'hints'}` : 'no hints';
-  return `${name} · ${board.name}\n${levelOf(puzzle)}, solved in ${clock(seconds)} with ${help}`;
+  return `${name} · ${board.name}\n${levelOf(puzzle)}, solved in ${clock(seconds)} with ${help}\n${LINK}`;
 }
 async function copy(event) {
   const button = event.currentTarget;

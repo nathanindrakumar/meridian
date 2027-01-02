@@ -38,6 +38,9 @@ export default defineConfig({
       workbox: {
         // Keep every file of the app on the phone.
         globPatterns: ['**/*.{js,css,html,svg,png}'],
+        // Not the daily puzzle while it is a prototype. It always comes from the server, so
+        // that everybody who tests it has the same version.
+        globIgnores: ['daily/**'],
         // Every address the phone doesn't know opens the menu, except those of the daily
         // puzzle (docs/DAILY.md). People only get this with their next update, so it has to
         // be live for a while before anyone shares a link to the puzzle.
