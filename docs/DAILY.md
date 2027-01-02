@@ -20,7 +20,7 @@ session at it and name the step.
 | How many days at a time? | 364, then they repeat                                    | 52 whole weeks, so Sunday's puzzle still falls on a Sunday. Nobody remembers one from a year ago, and running out breaks nothing |
 | Who makes the hints?     | Python, ahead of time, as now                            | A year of puzzles with hints is about 75 KB compressed. Solving on the phone would mean keeping two copies of `reason.py` alike  |
 | Which maps?              | All eight, if the badges are far enough apart on a phone | The prototype's boards can't fill a year of Sundays (see below)                                                                  |
-| Server, accounts?        | None, as in `PLAN.md`                                    | So no averages, no reminders, and the answers can be found by anyone who looks                                                   |
+| Server, accounts?        | None. Meridian’s server is only for online games         | It keeps the puzzle simple. So no averages, no reminders, and anyone who looks can find the answers                              |
 | The name                 | Open until step 5. "Daymarch" until then                 | Only the title, the icon and the shared text use it. Code and storage keys say `daily`                                           |
 
 The address has to be settled before people build up streaks. Progress is stored per

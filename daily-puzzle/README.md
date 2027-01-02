@@ -1,8 +1,9 @@
 # Daily puzzle (working title: Daymarch)
 
-A playable prototype of a daily logic puzzle on Meridian's maps. It is not part of the
-game: nothing in `src/` uses it, and it is not in the build. Open `index.html` in a browser
-to play.
+A playable prototype of a daily logic puzzle on Meridian's maps.
+**[Play it here](https://meridian.nathan-indrakumar.workers.dev/daily/)**. It is a page of
+its own on Meridian's site, and not part of the game: nothing in `src/` uses it, and nothing
+in the game links to it.
 
 ## The rules
 
@@ -15,7 +16,7 @@ to play.
 
 | File                      | What it does                                                            |
 | ------------------------- | ----------------------------------------------------------------------- |
-| `index.html`              | The finished page. Written by `build.py`, so don't edit it.             |
+| `build.py`                | Puts the puzzles into the page, and writes `public/daily/index.html`.   |
 | `page.html`               | The source of the page: styles, tutorial, game and hints.               |
 | `puzzles/rules.py`        | The rules, and a search that finds every solution.                      |
 | `puzzles/reason.py`       | Solves a puzzle the way a person would, and explains each step.         |

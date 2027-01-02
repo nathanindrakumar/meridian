@@ -24,7 +24,8 @@ let version: string;
 test.beforeEach(async () => {
   version = '1';
   server = createServer((request, response) => {
-    const path = request.url === '/' ? '/index.html' : (request.url ?? '').split('?')[0]!;
+    // Like Cloudflare, give a folder's index.html for an address that ends in a slash.
+    const path = (request.url ?? '').split('?')[0]!.replace(/\/$/, '/index.html');
     readFile(join('dist', path)).then(
       (file) => {
         response.setHeader('Content-Type', TYPES[extname(path)] ?? 'text/plain');
@@ -92,15 +93,16 @@ test('offers an update on the menu, but never during a game', async ({ page }) =
 
 // The service worker answers unknown addresses with the menu. The daily puzzle is a page of
 // its own, so a link to it has to get past that, also for people who already have the game.
-test('leaves the addresses of the daily puzzle to the server', async ({ page }) => {
+test('opens the daily puzzle for somebody who has the game', async ({ page }) => {
   await page.goto(address);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
-  for (const path of ['daily/', 'daily']) {
-    // There is no such page yet, so the server's own answer is a 404. The menu is a 200.
-    const response = await page.goto(address + path);
-    expect(response?.status(), path).toBe(404);
-  }
+  await page.goto(`${address}daily/`);
+  await expect(page.getByRole('heading', { name: 'Daymarch' })).toBeVisible();
+  // Without the slash, Cloudflare sends people on to the address above. This server has no
+  // such rule, so a 404 shows that the question got through to it. The menu is a 200.
+  const response = await page.goto(`${address}daily`);
+  expect(response?.status()).toBe(404);
 });
 
 test('can be installed on the Home Screen', async ({ page, request }) => {
