@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { getMap, STANDARD_MAP, type PlayerColor } from '../core';
+import { COLORS, getMap, STANDARD_MAP, type PlayerColor } from '../core';
 import { ChooseMap } from './ChooseMap';
 import { Confirm, ScreenHeader, Toggle } from './controls';
 import { MapPreview } from './MapPreview';
+import { useOnline } from './online';
+import { OnlineProblem } from './OnlineScreen';
 import { isWide } from './shapes';
 import {
   addSeat,
   changeSeat,
-  COLORS,
   defaultName,
   MAX_SEATS,
   MIN_SEATS,
@@ -19,11 +20,15 @@ import {
 } from './seats';
 import { randomSeed, useGameStore } from './store';
 
-/** Choosing the map, who plays, and by which rules. */
-export function NewGame() {
+/**
+ * Choosing the map, who plays, and by which rules. For an online game, the first seat is
+ * yours, and the others are for friends, who bring their own names. There are no bots.
+ */
+export function NewGame({ online = false }: { online?: boolean }) {
   const { game, show, startGame } = useGameStore();
   const [mapId, setMapId] = useState(STANDARD_MAP);
   const [choosingMap, setChoosingMap] = useState(false);
+  const { name, setName, host, status } = useOnline();
   const [seats, setSeats] = useState(QUICK_START);
   const [rules, setRules] = useState({
     quickGame: false,
@@ -32,7 +37,7 @@ export function NewGame() {
   });
   const [asking, setAsking] = useState(false);
 
-  const someonePlays = seats.some((seat) => seat.player === 'human');
+  const someonePlays = online || seats.some((seat) => seat.player === 'human');
   const start = () =>
     startGame({
       seats: toSeats(seats),
@@ -40,6 +45,16 @@ export function NewGame() {
       rules: toRules(rules),
       seed: randomSeed(),
     });
+
+  const create = () =>
+    host({
+      mapId,
+      rules: toRules(rules),
+      name,
+      colors: seats.map((seat) => seat.color),
+    });
+  let startIt = () => (game ? setAsking(true) : start());
+  if (online) startIt = () => void create();
 
   // This screen lends its place to the list of maps, rather than leaving through the store.
   // That way React keeps the players and rules that are filled in already.
@@ -59,7 +74,10 @@ export function NewGame() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="New game" onBack={() => show('menu')} />
+      <ScreenHeader
+        title={online ? 'New online game' : 'New game'}
+        onBack={() => show(online ? 'online' : 'menu')}
+      />
 
       <h2>Map</h2>
       <button className="map-choice" onClick={() => setChoosingMap(true)}>
@@ -82,12 +100,17 @@ export function NewGame() {
           <SeatRow
             // Two seats can't share a colour, but colours can move, so go by position.
             key={index}
-            seat={seat}
+            seat={online && index === 0 ? { ...seat, name } : seat}
+            owner={online ? (index === 0 ? 'you' : 'friend') : 'anyone'}
             number={index + 1}
             placeholder={defaultName(seats, index)}
-            onChange={(changes) => setSeats(changeSeat(seats, index, changes))}
+            onChange={(changes) => {
+              if (online && index === 0 && changes.name !== undefined) {
+                setName(changes.name);
+              } else setSeats(changeSeat(seats, index, changes));
+            }}
             onRemove={
-              seats.length > MIN_SEATS
+              seats.length > MIN_SEATS && !(online && index === 0)
                 ? () => setSeats(removeSeat(seats, index))
                 : undefined
             }
@@ -97,6 +120,7 @@ export function NewGame() {
       {seats.length < MAX_SEATS && (
         <button onClick={() => setSeats(addSeat(seats))}>Add player</button>
       )}
+      {online && <p>Seats that nobody has taken when you start are left out.</p>}
       {seats.length === 2 && (
         <p>
           With two players, a Neutral side holds a third of the map. It never attacks.
@@ -124,12 +148,13 @@ export function NewGame() {
       />
 
       {!someonePlays && <p role="alert">Make at least one player human.</p>}
+      {online && <OnlineProblem />}
       <button
         className="primary"
-        disabled={!someonePlays}
-        onClick={() => (game ? setAsking(true) : start())}
+        disabled={!someonePlays || (online && status !== 'off')}
+        onClick={startIt}
       >
-        Start game
+        {online ? 'Create game' : 'Start game'}
       </button>
 
       {asking && (
@@ -144,6 +169,8 @@ export function NewGame() {
 interface SeatRowProps {
   seat: SeatChoice;
   number: number;
+  /** Whose seat it is. Only on one phone can it be anyone, also a bot. */
+  owner: 'you' | 'friend' | 'anyone';
   /** Shown in grey until a name is typed. */
   placeholder: string;
   onChange: (changes: Partial<SeatChoice>) => void;
@@ -151,8 +178,13 @@ interface SeatRowProps {
   onRemove: (() => void) | undefined;
 }
 
-function SeatRow({ seat, number, placeholder, onChange, onRemove }: SeatRowProps) {
+function SeatRow(props: SeatRowProps) {
+  const { seat, number, owner, placeholder, onChange, onRemove } = props;
   const { name, color, player } = seat;
+  const isOpen = owner === 'friend';
+  let hint = placeholder;
+  if (isOpen) hint = 'Open seat';
+  if (owner === 'you') hint = 'Your name';
   return (
     <li>
       <span className={`swatch ${color}`}>
@@ -172,24 +204,27 @@ function SeatRow({ seat, number, placeholder, onChange, onRemove }: SeatRowProps
       </span>
       <input
         aria-label={`Name of player ${number}`}
-        placeholder={placeholder}
-        value={name}
+        placeholder={hint}
+        value={isOpen ? '' : name}
+        disabled={isOpen}
         maxLength={12}
         autoComplete="off"
         onChange={(event) => onChange({ name: event.target.value })}
       />
-      <select
-        aria-label={`Type of player ${number}`}
-        value={player}
-        onChange={(event) =>
-          onChange({ player: event.target.value as SeatChoice['player'] })
-        }
-      >
-        <option value="human">Human</option>
-        <option value="easy">Easy bot</option>
-        <option value="normal">Normal bot</option>
-        <option value="hard">Hard bot</option>
-      </select>
+      {owner === 'anyone' && (
+        <select
+          aria-label={`Type of player ${number}`}
+          value={player}
+          onChange={(event) =>
+            onChange({ player: event.target.value as SeatChoice['player'] })
+          }
+        >
+          <option value="human">Human</option>
+          <option value="easy">Easy bot</option>
+          <option value="normal">Normal bot</option>
+          <option value="hard">Hard bot</option>
+        </select>
+      )}
       <button
         aria-label={`Remove player ${number}`}
         disabled={!onRemove}

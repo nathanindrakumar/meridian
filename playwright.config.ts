@@ -39,9 +39,11 @@ export default defineConfig({
     })),
   ),
 
-  // Test the real production build, not the dev server.
+  // Test the real production build. Wrangler runs it on this computer the way Cloudflare
+  // does, including the server for online games.
   webServer: {
-    command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,
+    command: `npm run build && npx wrangler dev --port ${PORT}`,
+    env: { WRANGLER_SEND_METRICS: 'false' },
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
   },

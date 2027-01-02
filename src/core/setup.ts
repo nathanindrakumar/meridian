@@ -9,6 +9,7 @@ import type {
   GameState,
   MapDefinition,
   Player,
+  PlayerColor,
   RuleSet,
   Seat,
   TerritoryId,
@@ -19,6 +20,16 @@ import type {
  * old saves can be migrated or turned away with a clear message.
  */
 export const SCHEMA_VERSION = 1;
+
+/** Every colour a player can have. There is one for each seat of a full game. */
+export const COLORS: PlayerColor[] = [
+  'blue',
+  'vermillion',
+  'green',
+  'orange',
+  'purple',
+  'sky',
+];
 
 /**
  * Extra starting armies for the second player in a two-player game, on a map of
@@ -85,6 +96,21 @@ export function createGame({ mapId, seats, seed, rules }: NewGameOptions): GameS
 
   continueSetup(state, 0, []);
   return state;
+}
+
+/**
+ * Gives a game new luck: another position for its random number generator, and a newly
+ * shuffled deck. Nothing that the players can see changes.
+ *
+ * A game on one phone never needs this. An online game does it before every move, because
+ * a seed is only 32 bits long. A computer can try all of them in seconds, and find the one
+ * that explains the territories it was dealt or the dice it has seen. With one seed for the
+ * whole game, that would give away every card and every roll to come.
+ */
+export function reseed(state: GameState, seed: number): GameState {
+  const fresh: GameState = { ...state, rng: seed >>> 0 };
+  fresh.deck = shuffle(fresh, state.deck);
+  return fresh;
 }
 
 function neutralPlayer(): Player {

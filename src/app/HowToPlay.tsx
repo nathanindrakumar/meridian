@@ -88,6 +88,13 @@ export function HowToPlay() {
         </li>
       </ul>
 
+      <h2>Playing online</h2>
+      <p>
+        Tap Play online to play with 1 to 5 friends on their own phones, without bots. One
+        of you creates the game and sends the link or the code, and starts when everyone
+        is there. If somebody loses their connection, the game waits for them.
+      </p>
+
       <section className="install">
         <h2>Add it to your Home Screen</h2>
         <p>
@@ -106,7 +113,14 @@ export function HowToPlay() {
       </section>
 
       <h2>Privacy</h2>
-      <p>No data is collected. Your games and settings stay on this phone.</p>
+      <p>
+        There are no accounts, ads or tracking. Games on this phone and your settings stay
+        on this phone.
+      </p>
+      <p>
+        An online game is kept on the game’s server while you play, with the names you
+        typed in. It is deleted a day after the last move.
+      </p>
     </main>
   );
 }

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { acceptInvitation, watchConnection } from './online';
 import { useGameStore } from './store';
 import './styles.css';
 import { startServiceWorker } from './update';
@@ -10,6 +11,8 @@ const root = document.getElementById('root');
 if (!root) throw new Error('index.html has no #root element');
 
 useGameStore.getState().restore();
+acceptInvitation();
+watchConnection();
 startServiceWorker();
 // Asks the browser not to clear the saved game when the phone runs low on space.
 navigator.storage?.persist?.().catch(() => {});

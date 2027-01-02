@@ -1,0 +1,11 @@
+{
+  // The server for online games, which runs on Cloudflare and not in a browser. "types"
+  // describes what Cloudflare offers there, such as Durable Objects.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.server.tsbuildinfo",
+    "lib": ["ES2023"],
+    "types": ["@cloudflare/workers-types"]
+  },
+  "include": ["src/server"]
+}

@@ -1,14 +1,11 @@
 /** The choices on the New Game screen, and how they become a game. No React here. */
-import type { Difficulty, PlayerColor, RuleSet, Seat } from '../core';
-
-export const COLORS: PlayerColor[] = [
-  'blue',
-  'vermillion',
-  'green',
-  'orange',
-  'purple',
-  'sky',
-];
+import {
+  COLORS,
+  type Difficulty,
+  type PlayerColor,
+  type RuleSet,
+  type Seat,
+} from '../core';
 
 export interface SeatChoice {
   /** Empty means "use the default name". */

@@ -1,11 +1,12 @@
 {
-  // The game core. "lib" leaves out "DOM" and "types" is empty, so using
-  // window, document, localStorage or a Node API here is a type error.
+  // The game core, and the parts of online games that the phones and the server share.
+  // "lib" leaves out "DOM" and "types" is empty, so using window, document, localStorage
+  // or a Node API here is a type error.
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.core.tsbuildinfo",
     "lib": ["ES2023"],
     "types": []
   },
-  "include": ["src/core"]
+  "include": ["src/core", "src/online"]
 }

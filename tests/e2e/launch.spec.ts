@@ -15,7 +15,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test(`How to play, in ${colorScheme} mode`, async ({ page }, testInfo) => {
     await page.emulateMedia({ colorScheme });
     await openMenu(page);
-    await expect(page.getByText('No data is collected.')).toBeVisible();
+    await expect(page.getByText('No accounts, ads or tracking.')).toBeVisible();
     await tap(page, 'How to play');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('How to play');
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
@@ -23,6 +23,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       'Dice',
       'Cards',
       'Handy to know',
+      'Playing online',
       'Add it to your Home Screen',
       'Privacy',
     ]);
@@ -32,7 +33,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(guide).toContainText('worth 4 armies, then 6, 8, 10, 12 and 15');
     await expectNoSidewaysScrolling(page);
     await screenshot(page, testInfo, `how-to-play-${colorScheme}`);
-    await guide.getByText('No data is collected.').scrollIntoViewIfNeeded();
+    // Online games do leave the phone, so the privacy note has to say so.
+    await guide
+      .getByText('It is deleted a day after the last move.')
+      .scrollIntoViewIfNeeded();
     await screenshot(page, testInfo, `how-to-play-end-${colorScheme}`);
     // The way back stays in sight on this long page.
     await expect(page.getByRole('button', { name: 'Back' })).toBeInViewport({ ratio: 1 });

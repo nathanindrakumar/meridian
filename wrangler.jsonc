@@ -1,13 +1,22 @@
 {
-  // Cloudflare hosting config: a static site with no server code.
+  // Cloudflare hosting config: a static site, and a small server for online games.
   "$schema": "node_modules/wrangler/config-schema.json",
   // Must match the project name in the Cloudflare dashboard.
   "name": "meridian",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./dist" },
+  "main": "src/server/index.ts",
+  // Only /api/ goes to the server. The website itself is served without running any code,
+  // so it costs nothing and keeps working if the server is over its daily limit.
+  "assets": { "directory": "./dist", "run_worker_first": ["/api/*"] },
+  // One GameRoom for each online game. The code finds them under the name ROOMS.
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "GameRoom" }] },
+  // The free plan needs the "sqlite" kind of storage.
+  "exports": { "GameRoom": { "type": "durable-object", "storage": "sqlite" } },
   // The live address and the per-branch preview links, both on workers.dev.
   "workers_dev": true,
   "preview_urls": true,
-  // Previews need no settings of their own.
-  "previews": {},
+  // Previews don't take over bindings by themselves. Each preview has its own games.
+  "previews": {
+    "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "GameRoom" }] },
+  },
 }

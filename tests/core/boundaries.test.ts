@@ -29,10 +29,13 @@ describe('src/core boundaries', () => {
     ],
     ['zustand', "export { create } from 'zustand';", 'no-restricted-imports'],
     ['src/app', "export { App } from '../app/App';", 'no-restricted-imports'],
+    ['src/server', "export { x } from '../server/index';", 'no-restricted-imports'],
     ['Node APIs', "export { readFile } from 'node:fs';", 'no-restricted-imports'],
     ['any', 'export const x: any = 1;', '@typescript-eslint/no-explicit-any'],
   ])('bans %s', async (_name, code, rule) => {
     expect(await brokenRules('src/core/example.ts', code)).toContain(rule);
+    // The rules of online games run on the server too, so they are just as strict.
+    expect(await brokenRules('src/online/example.ts', code)).toContain(rule);
   });
 
   it('allows ordinary pure code', async () => {

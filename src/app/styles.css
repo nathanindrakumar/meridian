@@ -278,6 +278,9 @@ select {
 
 .seats input {
   flex: 1 1 5.5rem;
+}
+
+:is(.seats, .online) input {
   box-sizing: border-box;
   min-width: 0;
   min-height: 44px;
@@ -293,8 +296,13 @@ select {
   user-select: text;
 }
 
-.seats input::placeholder {
+:is(.seats, .online) input::placeholder {
   color: var(--text-muted);
+}
+
+.seats input:disabled {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--button);
 }
 
 .seats li > button {
@@ -348,6 +356,77 @@ select {
   display: block;
   font-size: 0.8125rem;
   color: var(--text-muted);
+}
+
+/* Play online: a label stands in for the heading above its box. */
+.screen.online > p + h2 {
+  margin-top: 12px;
+}
+
+.online > input {
+  width: 100%;
+}
+
+.join {
+  display: flex;
+  gap: 8px;
+}
+
+.join input {
+  flex: 1;
+  text-transform: uppercase;
+}
+
+.join input::placeholder {
+  text-transform: none;
+}
+
+.online p[role='alert'] {
+  color: var(--text);
+}
+
+/* The game's code, to read out loud. */
+.screen .code {
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  /* The last letter has that space too, so shift the whole code to look centred. */
+  text-indent: 0.15em;
+  text-align: center;
+  color: var(--text);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.lobby {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lobby li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border-radius: 12px;
+  background: var(--raised);
+}
+
+.lobby :is(span, i):not(.dot) {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.lobby :is(i, small) {
+  color: var(--text-muted);
+}
+
+.lobby small {
+  font-size: 0.8125rem;
 }
 
 /* A picture of the chosen map, and a tap opens the others. */
@@ -703,6 +782,32 @@ dialog .buttons button {
 
 .players button {
   font-size: 0.9375em;
+}
+
+/* Online: a ring around your own colour, and only an outline for whoever has gone. */
+.players .me .dot {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+.players .away .dot {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--player);
+}
+
+/* Floats over the map while the connection is gone. */
+.notice {
+  position: fixed;
+  top: calc(var(--top-edge) + 58px);
+  left: 50%;
+  z-index: 1;
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 16px;
+  background: var(--text);
+  color: var(--background);
+  font-size: 0.875rem;
+  transform: translateX(-50%);
 }
 
 .dot {
