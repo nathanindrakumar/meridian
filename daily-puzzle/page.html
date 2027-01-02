@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Daymarch prototype</title>
+<meta name="claude:search" content="Daymarch is a daily logic puzzle for phones, a prototype. Players link neighbouring territories into one unbroken march for each army across a real-life map of the British Isles, South East Asia or South Asia, so that the marches cover every territory and every army runs out exactly at the end. Each puzzle has one solution that can be reasoned out, and hints explain the next step. It opens with a short playable tutorial, and has a new puzzle each day, practice levels, undo, hints and a result to share. Calm, flat map look, similar to a route-drawing or number-link puzzle.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* The palette and controls are Meridian's (src/app/styles.css). */
+:root{color-scheme:light dark;--background:light-dark(#f4f2ed,#121417);--far:light-dark(#ebe8e1,#1b1e21);--land:light-dark(#d6d1c5,#363a3f);--text:light-dark(#121417,#f4f2ed);--muted:light-dark(#5c5f63,#a0a4a8);--button:light-dark(#e6e2d9,#2a2d31);--raised:light-dark(#fff,#1d2024)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--background);color:var(--text);font:16px/1.3 -apple-system,system-ui,"Segoe UI",sans-serif;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overflow:hidden}
+button{min-height:44px;padding:0 .8rem;border:0;border-radius:12px;background:var(--button);color:var(--text);font:inherit;font-weight:500;cursor:pointer;transition:opacity .15s}
+button:active:enabled{opacity:.6}button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--text);color:var(--background);font-weight:600}
+:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+h1,h2,p{margin:0}
+.a0{--p:#0072b2}.a1{--p:#d55e00}.a2{--p:#009e73}.a3{--p:#e69f00}.a4{--p:#cc79a7}.a5{--p:#56b4e9}.a6{--p:#8c5a2b}.a7{--p:#7f8c1a}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{height:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column}
+</style>
+</head>
+<body>
+<main id="app">
+
+<style>
+header{display:flex;align-items:center;gap:8px;padding:10px 16px 6px}
+header div{flex:1}
+h1{font-size:1.25rem;letter-spacing:-.01em;line-height:1.15}
+header p{font-size:.875rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#track{display:flex;gap:3px;padding:6px 16px 0;height:14px}
+#track i{flex:1;border-radius:4px;background:var(--p,var(--button));transition:background .2s}
+#count{display:flex;justify-content:space-between;gap:12px;padding:5px 16px 0;font-size:.875rem;color:var(--muted);font-variant-numeric:tabular-nums}
+</style>
+<header>
+  <div><h1>Daymarch</h1><p id="which"></p></div>
+  <button id="open-list">Puzzles</button>
+  <button id="open-rules">Rules</button>
+</header>
+<div id="track" aria-hidden="true"></div>
+<p id="count"><span id="place"></span><span id="clock"></span></p>
+
+<style>
+#area{flex:1;min-height:0;position:relative;overflow:hidden}
+#map{display:block;width:100%;height:100%;overflow:visible;touch-action:none;cursor:pointer}
+#map *{vector-effect:non-scaling-stroke}
+#map .rest{fill:var(--far)}
+#map .sea{stroke:var(--muted);stroke-width:1.25;stroke-dasharray:4 4}
+#map .land{fill:var(--land);stroke:var(--background);stroke-width:1.75;transition:fill .25s;outline:none}
+#map .land.own{fill:color-mix(in srgb,var(--p) 42%,var(--background))}
+#map .land:focus-visible{stroke:var(--text);stroke-width:3}
+#map .top{pointer-events:none}
+#map .edge{fill:none;stroke:var(--text);stroke-width:1.75;stroke-dasharray:4 3;stroke-linejoin:round}
+#map .edge.hint{stroke-width:3.5;stroke-dasharray:none;animation:beat 1s ease-in-out infinite}
+#map .stretch{--p:var(--muted)}
+#map .land.loose{fill:color-mix(in srgb,var(--muted) 32%,var(--land))}
+#map .route{fill:none;stroke:var(--p);stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
+#map .foe{fill:var(--raised);stroke:var(--muted);stroke-width:1}
+#map .own{--q:#fff}
+#map .spot,#map .home{fill:var(--p)}
+#map .ring{fill:none;stroke:var(--p);stroke-width:2.5}
+#map .ring.on{stroke:var(--text)}
+#map text{text-anchor:middle;dominant-baseline:central;font-family:ui-rounded,system-ui,sans-serif;font-weight:700;fill:var(--text);font-variant-numeric:tabular-nums}
+#map text.own{fill:#fff;paint-order:stroke;stroke:color-mix(in srgb,var(--p) 65%,#000);stroke-width:2;stroke-linejoin:round}
+#map .ghost{fill:none;stroke:var(--text);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;opacity:.28}
+#map .finger{fill:var(--text);fill-opacity:.35;stroke:var(--background);stroke-width:2.5}
+#map .paid{font-weight:800;fill:var(--text);paint-order:stroke;stroke:var(--background);stroke-width:5;stroke-linejoin:round;animation:paid 1.1s ease-out both}
+#map .shake{animation:shake .3s}
+#map .won .route{animation:glow .7s ease-out}
+@keyframes paid{0%{opacity:0}20%,65%{opacity:1}100%{opacity:0;transform:translateY(calc(var(--u)*-16px))}}
+@keyframes shake{25%,75%{transform:translateX(calc(var(--u)*3px))}50%{transform:translateX(calc(var(--u)*-3px))}}
+@keyframes beat{50%{opacity:.3}}
+@keyframes glow{40%{stroke-width:13}}
+</style>
+<div id="area"><svg id="map" role="group" aria-label="Map"></svg></div>
+
+<style>
+#panel{padding:8px 16px calc(14px + env(safe-area-inset-bottom));min-height:150px;display:flex;flex-direction:column;gap:4px}
+#panel h2{font-size:1.125rem;line-height:1.25}
+#panel p{color:var(--muted);font-size:.9375rem;min-height:3.9em}
+.row{display:flex;gap:8px;margin-top:auto}.row button{flex:1;padding:0 .4rem;white-space:nowrap}
+#share{display:none;width:100%;padding:10px 12px;border:0;border-radius:12px;background:var(--raised);color:var(--text);font:16px/1.35 -apple-system,system-ui,sans-serif;resize:none;-webkit-user-select:text;user-select:text}
+</style>
+<section id="panel">
+  <h2 id="title" aria-live="polite"></h2>
+  <p id="text" aria-live="polite"></p>
+  <textarea id="share" rows="2" readonly aria-label="Your result"></textarea>
+  <div class="row" id="buttons"></div>
+</section>
+</main>
+
+<style>
+dialog{width:min(100%,560px);max-width:none;max-height:92%;margin:auto auto 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));border:0;border-radius:20px 20px 0 0;background:var(--background);color:var(--text);overflow-y:auto}
+dialog::backdrop{background:#0007}
+dialog h2:focus-visible{outline:none}
+dialog h2{font-size:1.375rem;letter-spacing:-.01em;margin-bottom:12px}
+dialog h3{font-size:.9375rem;color:var(--muted);margin:16px 0 6px}
+dialog ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+#demo{display:block;width:100%;max-width:340px;margin:0 auto 14px}
+#demo text{text-anchor:middle;dominant-baseline:central;font:700 15px ui-rounded,system-ui,sans-serif;fill:#fff}
+#demo .cap{font:500 13px system-ui,sans-serif;fill:var(--muted)}
+dialog .row{margin-top:18px}
+.list{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.list button{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;text-align:left;background:var(--raised);padding:0 .8rem}
+.list button[aria-current=true]{box-shadow:inset 0 0 0 2px var(--text)}
+.list b{flex:none;width:4.4em;font-weight:600}.list span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}
+.list small{flex:none;font-size:.875rem;color:var(--muted);font-weight:400}.list small.good{color:light-dark(#005a8c,#6db9e8);font-weight:600}
+</style>
+<dialog id="rules" aria-labelledby="rules-h">
+  <h2 id="rules-h" tabindex="-1" autofocus>Take the whole map, with one march for each army</h2>
+  <svg id="demo" viewBox="0 0 340 74" role="img" aria-label="An army of 6 marches through 2, 1 and 3, and has none left.">
+    <path d="M40 28H300" stroke="#0072b2" stroke-width="7" stroke-linecap="round"/>
+    <rect x="22" y="10" width="36" height="36" rx="10" fill="#0072b2"/><text x="40" y="29">6</text>
+    <circle cx="127" cy="28" r="14" fill="#0072b2"/><text x="127" y="29">2</text>
+    <circle cx="213" cy="28" r="14" fill="#0072b2"/><text x="213" y="29">1</text>
+    <circle cx="300" cy="28" r="14" fill="#0072b2"/><text x="300" y="29">3</text>
+    <text class="cap" x="40" y="64">6 armies</text><text class="cap" x="127" y="64">4 left</text><text class="cap" x="213" y="64">3 left</text><text class="cap" x="300" y="64">0 left</text>
+  </svg>
+  <ul>
+    <li><strong>March.</strong> Each territory uses up as many armies as its number. Marches never branch or meet.</li>
+    <li><strong>None to spare.</strong> Take the whole map, with every army ending on exactly 0.</li>
+    <li><strong>Draw anywhere.</strong> Link any two neighbours that must go together, and join them up later. Drag back to rub out.</li>
+    <li><strong>No guessing.</strong> Every puzzle can be reasoned out. A hint gives you the next step and the reason.</li>
+  </ul>
+  <div class="row"><button id="learn">Play the tutorial</button><button id="play" class="primary">Close</button></div>
+</dialog>
+<dialog id="list" aria-labelledby="list-h">
+  <h2 id="list-h" tabindex="-1" autofocus>Puzzles</h2>
+  <div id="puzzles"></div>
+  <div class="row"><button id="close-list" class="primary">Close</button></div>
+</dialog>
+
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+{
+const DATA = JSON.parse(document.getElementById('data').textContent);
+const COLORS = ['Blue', 'Red', 'Green', 'Orange', 'Pink', 'Sky', 'Brown', 'Olive'];
+const $ = (id) => document.getElementById(id);
+
+/* -------------------------------------------------------------- Puzzles */
+const DAY = 86400000;
+const midnight = (date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+const [y0, m0, d0] = DATA.firstDay.split('-').map(Number);
+const FIRST = Date.UTC(y0, m0 - 1, d0);
+const todayNumber = () => Math.max(1, (midnight(new Date()) - FIRST) / DAY + 1);
+const dateOf = (number) => new Date(FIRST + (number - 1) * DAY)
+  .toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const LEVELS = [[9, 'Gentle'], [16, 'Easy'], [27, 'Medium'], [42, 'Hard'], [62, 'Very hard'], [1e9, 'Extreme']];
+const levelOf = (p) => LEVELS.find(([most]) => p.effort <= most)[1];
+
+/** Looks up a puzzle by its id: "d7" is daily puzzle 7, "p2" is practice level 2, and "t1"
+    is lesson 1 of the tutorial. */
+function find(id) {
+  const number = Number(id.slice(1));
+  const daily = id[0] === 'd';
+  const all = { d: DATA.daily, p: DATA.practice, t: DATA.tutorial }[id[0]];
+  return { ...all[(number - 1) % all.length], id, number, daily, lesson: id[0] === 't' ? number : 0 };
+}
+
+/* ---------------------------------------------------------------- Saves */
+const KEY = 'daymarch-links-1';
+let saved = { done: {}, open: {}, taught: false };
+try { saved = { ...saved, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
+function save() {
+  if (!puzzle.lesson) saved.open[puzzle.id] = { links, hints, seconds };
+  try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {}
+}
+/** How many days in a row, up to today or yesterday, were solved on the day itself. */
+function streak() {
+  const solved = (n) => saved.done['d' + n]?.onDay;
+  let n = todayNumber(), count = 0;
+  if (!solved(n)) n--;
+  while (solved(n - count)) count++;
+  return count;
+}
+
+/* ----------------------------------------------------------------- Game
+   `links` is a list of pairs of neighbours that are joined. All the rest follows from it.
+   Linked territories make a chain: with an army's square in it, it is that army's march.
+   Without one it is a loose stretch, to be joined to a march later. */
+let puzzle, board, links, history, hints, seconds, message, shaking, lit, hinted;
+let found; // In lesson 4, whether the dead end has been found.
+let paid; // The territory an army has just taken, to show what it took.
+let picked; // The territory to draw from: the end of a chain, or one on its own.
+let chains, chainAt; // Every chain as { path, army, left, cost }, and the chain of each territory.
+
+const same = ([a, b], [c, d]) => (a === c && b === d) || (a === d && b === c);
+const isLinked = (a, b) => links.some((l) => same(l, [a, b]));
+const linksAt = (t) => links.filter((l) => l.includes(t)).map(([a, b]) => (a === t ? b : a));
+const armyAt = (t) => puzzle.heads.findIndex(([start]) => start === t);
+const isFull = (t) => linksAt(t).length >= (armyAt(t) >= 0 ? 1 : 2);
+const tipOf = (chain) => chain.path[chain.path.length - 1];
+const unlink = (a, b) => { links = links.filter((l) => !same(l, [a, b])); look(); };
+const link = (a, b) => { links = [...links, [a, b]]; look(); };
+const nameOf = (chain) => (chain.army >= 0 ? COLORS[chain.army] : board.names[chain.path[0]]);
+
+/** Works out the chains again after the links have changed. */
+function look() {
+  chains = [];
+  chainAt = [];
+  const walk = (first, army) => {
+    const path = [first];
+    chainAt[first] = chains.length;
+    for (let next; (next = linksAt(tipOf({ path })).find((t) => !path.includes(t))) !== undefined;) {
+      path.push(next);
+      chainAt[next] = chains.length;
+    }
+    const cost = path.reduce((sum, t) => sum + puzzle.cost[t], 0);
+    chains.push({ path, army, cost, left: army < 0 ? null : puzzle.heads[army][1] - cost });
+  };
+  puzzle.heads.forEach(([start], army) => walk(start, army));
+  puzzle.cost.forEach((_, t) => { if (chainAt[t] === undefined && linksAt(t).length < 2) walk(t, -1); });
+}
+const chainOf = (t) => chains[chainAt[t]];
+const landLeft = () => chains.filter((c) => c.army < 0).reduce((sum, c) => sum + c.path.length, 0);
+const isWon = () => landLeft() === 0;
+
+/** Why two territories can't be linked, as a title and a text, or null if they can. */
+function problem(a, b) {
+  const [one, two] = [chainOf(a), chainOf(b)];
+  const name = board.names[b];
+  if (!board.near[a].includes(b)) return [`${name} isn’t next to ${board.names[a]}`, 'Marches go between neighbours, or along a dashed sea route.'];
+  if (one === two) return ['That would go round in a circle', 'A march can’t come back to where it has been.'];
+  if (one.army >= 0 && two.army >= 0) return [`${COLORS[one.army]} and ${COLORS[two.army]} can’t join up`, 'Each army has a march of its own.'];
+  for (const t of [a, b]) if (isFull(t)) return [`A march already goes through ${board.names[t]}`, 'A march can’t branch. Drag back first to change it.'];
+  const army = one.army >= 0 ? one : two.army >= 0 ? two : null;
+  const other = army === one ? two : one;
+  if (army && other.cost > army.left)
+    return [army.left ? `${COLORS[army.army]} has only ${army.left} left` : `${COLORS[army.army]} has run out`,
+      other.path.length > 1 ? `That stretch takes ${other.cost}.` : `${board.names[other.path[0]]} takes ${other.cost}.`];
+  if (!army && one.cost + two.cost > Math.max(...chains.map((c) => c.left ?? 0)))
+    return ['No army could afford that', `That stretch would take ${one.cost + two.cost}.`];
+  return null;
+}
+
+/** Cuts the part of an army's march that comes after a territory. */
+function cutAfter(t) {
+  const { path, army } = chainOf(t);
+  if (army < 0) return;
+  const gone = path.slice(path.indexOf(t));
+  links = links.filter(([a, b]) => !(gone.includes(a) && gone.includes(b)));
+  look();
+}
+
+function load(id) {
+  if (puzzle) save();
+  puzzle = find(id);
+  board = DATA.boards[puzzle.board];
+  const open = saved.open[id]; // Lessons are never saved, so they always start afresh.
+  links = open?.links || [];
+  hints = open?.hints || 0;
+  seconds = open?.seconds || 0;
+  history = [];
+  hinted = 0;
+  found = false;
+  paid = null;
+  calm();
+  look();
+  picked = tipOf(chains.find((c) => c.left) || chains[0]);
+  drawMap();
+  draw();
+}
+
+/** Clears whatever the last action had to say. */
+function calm() { message = shaking = null; lit = []; }
+
+function finishMove(before) {
+  if (before !== links) history.push(before);
+  // When an army has run out, go on with the next one.
+  if (chainOf(picked).left === 0) picked = tipOf(chains.find((c) => c.left) || chains[0]);
+  const stuck = chains.find((c) => c.left && !board.near[tipOf(c)].some((t) => !problem(tipOf(c), t)));
+  if (stuck && !message && !puzzle.lesson)
+    message = [`${COLORS[stuck.army]} is stuck with ${stuck.left} left`, 'Something has to change. Drag back along a march, or undo.'];
+  if (isWon()) {
+    message = null;
+    const old = saved.done[puzzle.id];
+    const onDay = old?.onDay || (puzzle.daily && puzzle.number === todayNumber());
+    if (puzzle.lesson) saved.taught ||= puzzle.lesson === DATA.tutorial.length;
+    else if (!old || hints < old.hints || (hints === old.hints && seconds < old.seconds))
+      saved.done[puzzle.id] = { seconds, hints, onDay };
+  }
+  save();
+  draw();
+}
+
+const territories = (n) => `${n} ${n === 1 ? 'territory' : 'territories'}`;
+const firstPick = () => tipOf(chains.find((c) => c.left) || chains[0]);
+
+function undo() {
+  links = history.pop();
+  calm(); look();
+  picked = firstPick();
+  save(); draw();
+}
+
+function clearAll() {
+  if (links.length) history.push(links);
+  links = [];
+  calm(); look();
+  picked = firstPick();
+  save(); draw();
+}
+
+/** Points out a mistake, or else gives the next step of the reasoning, and why it is true. */
+function giveHint() {
+  hints++;
+  shaking = null;
+  const { steps } = puzzle;
+  const answer = steps.flatMap((s) => s.l);
+  const wrong = links.find((l) => !answer.some((m) => same(l, m)));
+  if (wrong) {
+    lit = wrong;
+    message = [`${board.names[wrong[0]]} and ${board.names[wrong[1]]} don’t go together`, 'Drag back over that link, or undo, and then reason on from there.'];
+  } else {
+    // A step that rules something out is still useful until the step after it is drawn.
+    const drawn = (s) => s.l.every(([a, b]) => isLinked(a, b));
+    const open = steps.map((s, i) => { const then = steps.slice(i).find((x) => x.l.length); return !!then && !drawn(then); });
+    let i = open.findIndex((o, k) => o && k >= hinted);
+    if (i < 0) i = steps.findIndex((s, k) => open[k] && s.l.length);
+    hinted = i + 1;
+    lit = steps[i].p;
+    message = [steps[i].t, steps[i].w];
+  }
+  save(); draw();
+}
+
+/* ------------------------------------------------------------- Tutorial
+   Four small maps, each of which can only be solved by doing the thing it teaches. The
+   words below the map react to what the player does, and come after it where possible. */
+const T = (name) => board.names.indexOf(name);
+const stuckArmy = () => chains.find((c) => c.left && !board.near[tipOf(c)].some((t) => !problem(tipOf(c), t)));
+const untouched = () => chains.filter((c) => c.army < 0).flatMap((c) => c.path).map((t) => board.names[t]);
+
+/** What the coach says, as a title and a text. */
+function coach() {
+  const won = isWon();
+  const stuck = stuckArmy();
+  const mine = chainOf(picked);
+  const [blue] = chains;
+  if (puzzle.lesson === 1) {
+    if (won) return ['Blue ended on exactly 0', 'That’s the goal: take every territory, with no armies left over.'];
+    if (!links.length) return ['Put your finger on the blue 6', 'Slide it through all three territories, in one go.'];
+    const last = tipOf(blue);
+    return [`${board.names[last]} used up ${puzzle.cost[last]}`, `Blue has ${blue.left} left. Carry on from there.`];
+  }
+  if (puzzle.lesson === 2) {
+    if (won) return ['The order matters', 'Go to Powys first, and you can’t get back for the rest.'];
+    if (stuck) return [`You can’t reach ${untouched().join(' or ')}`, 'A march never branches or goes back over itself. Slide back, and try another way.'];
+    if (!links.length) return ['Now there’s a choice', 'Blue has just enough for all of Wales. Which way first?'];
+    return [`Blue has ${blue.left} left`, 'Carry on from there.'];
+  }
+  if (puzzle.lesson === 3) {
+    if (won) return ['It all adds up', 'Only Cumbria and the Isle of Man make 5, so Yorkshire had to be Red’s.'];
+    if (stuck) return [`${COLORS[stuck.army]} has ${stuck.left} left over`, `That’s not enough for anywhere next to it. Slide back, and find numbers that make exactly ${puzzle.heads[stuck.army][1]}.`];
+    if (!links.length) return ['Two armies share this map', 'Both must end on exactly 0. Look at the numbers before you move.'];
+    return [`${nameOf(mine)} has ${mine.left} left`, 'Every army must end on exactly 0.'];
+  }
+  if (won) return ['You never have to guess', 'Start with what’s certain, and the rest follows. That’s the whole game.'];
+  if (!found) return ['Start with what’s certain', 'One of these territories has only one way in. Can you find it? Tap it.'];
+  if (!isLinked(T('Hebrides'), T('Highlands'))) return ['Yes: so a march has to end there', 'And it must come from Highlands. Draw that link now, before any army arrives.'];
+  if (stuck) return [`${COLORS[stuck.army]} has ${stuck.left} left over`, 'Slide back. Which army can take that stretch and end on 0?'];
+  if (links.length === 1) return ['Grey is waiting for an army', 'That stretch takes 8. Which army should it belong to?'];
+  return [`${nameOf(mine)} ${mine.army < 0 ? `takes ${mine.cost}` : `has ${mine.left} left`}`, 'Every army must end on exactly 0.'];
+}
+
+/** Where to show a finger sliding, for what can't be worked out yet. */
+function demo() {
+  if (puzzle.lesson === 1 && !links.length) return ['Cornwall', 'Devon', 'Wessex', 'Hampshire'].map(T);
+  if (puzzle.lesson === 4 && found && !links.length) return ['Hebrides', 'Highlands'].map(T);
+  return null;
+}
+
+/** Lesson 4 opens with a question, and this is the answer to it. */
+const isAsking = () => puzzle.lesson === 4 && !found && !links.length;
+function answer(t) {
+  const name = board.names[t];
+  const ways = board.near[t].length;
+  calm();
+  if (ways === 1) { found = true; picked = t; lit = [t]; } else {
+    lit = board.near[t];
+    message = [`${name} has ${ways} ways in`, 'They’re outlined now. Look for a place with just one. Dashed sea routes count too.'];
+  }
+  draw();
+}
+
+/* The clock only runs while the puzzle is on screen and unsolved. */
+const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const ticker = setInterval(() => {
+  if (!puzzle || puzzle.lesson || document.hidden || document.querySelector('dialog[open]') || isWon()) return;
+  seconds++;
+  $('clock').textContent = clock(seconds);
+  if (seconds % 5 === 0) save();
+}, 1000);
+
+function shareText() {
+  const name = puzzle.daily ? `Daymarch ${puzzle.number}` : `Daymarch level ${puzzle.number}`;
+  const help = hints ? `${hints} ${hints === 1 ? 'hint' : 'hints'}` : 'no hints';
+  return `${name} · ${board.name}\n${levelOf(puzzle)}, solved in ${clock(seconds)} with ${help}`;
+}
+async function copy(event) {
+  const button = event.currentTarget;
+  try {
+    await navigator.clipboard.writeText(shareText());
+    button.textContent = 'Copied';
+  } catch {
+    $('share').focus(); $('share').select();
+    button.textContent = 'Select and copy';
+  }
+}
+
+/* -------------------------------------------------------------- Drawing */
+const map = $('map');
+let unit = 1; // One screen pixel, in the map's own units.
+let radius = 15;
+let frame;
+
+/** Everything that stays the same during a puzzle, and the part of the map to show. */
+function drawMap() {
+  const paths = DATA.maps[board.map];
+  const at = board.at;
+  map.innerHTML = `<g>${Object.entries(paths).filter(([id]) => !board.ids.includes(id)).map(([, d]) => `<path class="rest" d="${d}"/>`).join('')}</g>
+    <g id="lands">${board.ids.map((id, t) => `<path class="land" data-t="${t}" d="${paths[id]}" role="button" tabindex="0"/>`).join('')}</g>
+    <g class="top">${board.sea.map(([a, b]) => `<line class="sea" x1="${at[a][0]}" y1="${at[a][1]}" x2="${at[b][0]}" y2="${at[b][1]}"/>`).join('')}</g>
+    <g id="over" class="top" aria-hidden="true"></g>`;
+  const boxes = [...map.querySelectorAll('.land')].map((land) => land.getBBox());
+  frame = [Math.min(...boxes.map((b) => b.x)), Math.min(...boxes.map((b) => b.y)),
+    Math.max(...boxes.map((b) => b.x + b.width)), Math.max(...boxes.map((b) => b.y + b.height))];
+  fit();
+}
+
+/** Sizes the map to the space there is. Badges and text keep the same size on screen. */
+function fit() {
+  if (!frame) return;
+  const { clientWidth: w, clientHeight: h } = $('area');
+  if (!w || !h) return;
+  const edge = 20;
+  const [x1, y1, x2, y2] = frame;
+  unit = Math.max((x2 - x1) / (w - 2 * edge), (y2 - y1) / (h - 2 * edge));
+  const [vw, vh] = [w * unit, h * unit];
+  map.setAttribute('viewBox', `${(x1 + x2 - vw) / 2} ${(y1 + y2 - vh) / 2} ${vw} ${vh}`);
+  map.style.setProperty('--u', unit);
+  let closest = 1e9;
+  board.at.forEach(([ax, ay], i) => board.at.slice(i + 1).forEach(([bx, by]) => {
+    closest = Math.min(closest, Math.hypot(ax - bx, ay - by));
+  }));
+  radius = Math.min(puzzle.lesson ? 20 : 16, 0.45 * closest / unit);
+}
+
+function draw() {
+  const won = isWon();
+  const { at, names, near } = board;
+  const px = (n) => (n * unit).toFixed(2);
+  const paths = DATA.maps[board.map];
+  const targets = won || lit.length || isAsking() ? [] : near[picked].filter((t) => !problem(picked, t));
+
+  map.querySelectorAll('.land').forEach((land, t) => {
+    const { army, left, path } = chainOf(t);
+    land.setAttribute('class', `land ${army >= 0 ? `own a${army}` : path.length > 1 ? 'loose' : ''}`);
+    land.setAttribute('aria-label', army < 0 ? `${names[t]}, takes ${puzzle.cost[t]}` : `${names[t]}, ${COLORS[army]}${t === tipOf(chainOf(t)) ? `, ${left} left` : ''}`);
+  });
+
+  const label = (t, text, size, own = '') =>
+    `<text class="${own}" x="${at[t][0]}" y="${at[t][1]}" font-size="${px(size)}">${text}</text>`;
+  const circle = (t, r, kind) => `<circle class="${kind}" cx="${at[t][0]}" cy="${at[t][1]}" r="${px(r)}"/>`;
+  const line = (path) => `<polyline class="route" points="${path.map((t) => at[t].join()).join(' ')}"/>`;
+  const square = (t, r, kind) => `<rect class="${kind}" x="${at[t][0] - r * unit}" y="${at[t][1] - r * unit}" width="${px(2 * r)}" height="${px(2 * r)}" rx="${px(radius * 0.5 + r - radius)}"/>`;
+  const edges = targets.map((t) => `<path class="edge" d="${paths[board.ids[t]]}"/>`).join('')
+    + lit.map((t) => `<path class="edge hint" d="${paths[board.ids[t]]}"/>`).join('');
+
+  const marks = chains.map((chain) => {
+    const { path, army, left } = chain;
+    if (army < 0) return `<g class="stretch">${path.length > 1 ? line(path) : ''}${path.map((t) =>
+      `<g class="${t === shaking ? 'shake' : ''}">${circle(t, radius * 0.86, 'foe')}${label(t, puzzle.cost[t], radius * 1.05)}</g>`).join('')}</g>`;
+    // The square keeps the army's size, the tip shows what is left, and in between are the
+    // numbers it has paid.
+    const [start] = path;
+    const size = puzzle.heads[army][1];
+    const tip = tipOf(chain);
+    return `<g class="a${army}">${path.length > 1 ? line(path) : ''}${square(start, radius * 0.96, 'home')}
+      ${label(start, size, radius * (size > 9 ? 1.02 : 1.15), 'own')}
+      ${path.slice(1, -1).map((t) => circle(t, radius * 0.66, 'spot') + label(t, puzzle.cost[t], radius * 0.85, 'own')).join('')}
+      ${path.length > 1 ? circle(tip, radius, 'spot') + label(tip, left, radius * 1.12, 'own') + (left ? circle(tip, radius + 3, 'ring') : '') : ''}</g>`;
+  }).join('');
+  // A finger that slides along, or only its path for people who have turned motion off.
+  const show = drag ? null : demo();
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const route = show && `M${show.map((t) => at[t].join(' ')).join('L')}`;
+  const ghost = !show ? '' : `<path class="ghost" d="${route}"/>${still ? '' : `<circle class="finger" r="${px(radius * 0.95)}">
+    <animateMotion path="${route}" dur="${0.9 + 0.6 * show.length}s" keyPoints="0;0;1;1" keyTimes="0;.15;.8;1" calcMode="linear" repeatCount="indefinite"/></circle>`}`;
+  const took = paid === null ? '' : `<text class="paid" x="${at[paid][0]}" y="${at[paid][1] - (radius + 12) * unit}" font-size="${px(20)}">−${puzzle.cost[paid]}</text>`;
+  paid = null;
+  const ring = won || isAsking() ? '' : armyAt(picked) >= 0 ? square(picked, radius * 0.96 + 3, 'ring on') : circle(picked, radius + 3, 'ring on');
+  $('over').setAttribute('class', `top ${won ? 'won' : ''}`);
+  $('over').innerHTML = edges + marks + ring + ghost + took;
+
+  // The bar at the top fills up with the colours of the marches.
+  const taken = chains.filter((c) => c.army >= 0).flatMap((c) => c.path.slice(1).map(() => `a${c.army}`));
+  $('track').innerHTML = puzzle.cost.filter((c) => c).map((_, i) => `<i class="${taken[i] || ''}"></i>`).join('');
+  $('which').textContent = puzzle.lesson ? `Tutorial, ${puzzle.lesson} of ${DATA.tutorial.length}` : puzzle.daily ? `No. ${puzzle.number}, ${dateOf(puzzle.number)}` : `Practice level ${puzzle.number}`;
+  $('place').textContent = puzzle.lesson ? board.name : `${board.name} · ${levelOf(puzzle)}`;
+  $('clock').textContent = puzzle.lesson ? '' : clock(seconds);
+  drawPanel(won);
+}
+
+function drawPanel(won) {
+  const chain = chainOf(picked);
+  const togo = `${territories(landLeft())} to go.`;
+  let [title, text] = message
+    || (!links.length ? [`${nameOf(chain)} has ${chain.left} armies`, 'Drag from a square, or between any two neighbours that must go together.']
+      : chain.army >= 0 ? [`${nameOf(chain)} has ${chain.left} left`, togo]
+      : chain.path.length > 1 ? [`This stretch takes ${chain.cost}`, `Join it to a march that can afford it. ${togo}`]
+      : [`${nameOf(chain)} takes ${chain.cost}`, `Tap or drag to a neighbour it must go with. ${togo}`]);
+  if (!message && !links.length && chain.army < 0) title = `${nameOf(chain)} takes ${chain.cost}`;
+  let buttons = [['Undo', undo, !history.length], ['Clear', clearAll, !links.length], ['Hint', giveHint, false]];
+  if (won) {
+    const days = streak();
+    title = `Solved in ${clock(seconds)}`;
+    text = 'The whole map, with none to spare.' + (puzzle.daily && days > 1 ? ` That’s ${days} days in a row.` : '');
+    const next = puzzle.daily ? null : puzzle.number < DATA.practice.length ? 'p' + (puzzle.number + 1) : 'd' + todayNumber();
+    buttons = [['Copy result', copy, false, !next], ['Clear', clearAll],
+      next ? [next[0] === 'p' ? 'Next level' : 'Today’s', () => load(next), false, true] : ['Puzzles', openList]];
+  }
+  if (puzzle.lesson) {
+    [title, text] = message || coach();
+    buttons = !won ? [['Skip tutorial', endTutorial], ['Undo', undo, !history.length]]
+      : puzzle.lesson < DATA.tutorial.length ? [['Next', () => load('t' + (puzzle.lesson + 1)), false, true]]
+      : [['Today’s puzzle', endTutorial], ['Try an easy one', easyOne, false, true]];
+  }
+  const shares = won && !puzzle.lesson;
+  $('title').textContent = title;
+  $('text').textContent = text;
+  $('share').style.display = shares ? 'block' : 'none';
+  $('text').style.minHeight = shares ? '0' : '';
+  if (shares) {
+    $('share').value = shareText();
+    $('share').style.height = 'auto';
+    $('share').style.height = `${$('share').scrollHeight}px`;
+  }
+  $('buttons').replaceChildren(...buttons.map(([name, action, disabled, primary]) => {
+    const button = document.createElement('button');
+    button.textContent = name;
+    button.disabled = !!disabled;
+    if (primary) button.className = 'primary';
+    button.onclick = action;
+    return button;
+  }));
+}
+
+function endTutorial() {
+  saved.taught = true;
+  load('d' + todayNumber());
+}
+function easyOne() {
+  saved.taught = true;
+  load('p1');
+  message = ['Try a whole one on your own', 'If you get stuck, Hint shows the next step and the reason for it.'];
+  draw();
+}
+
+/* ------------------------------------------------------ Dragging and taps
+   Dragging joins up badges, so passing over the corner of some other land does nothing.
+   Everything also works with taps: first where to draw from, then a neighbour. */
+let drag = null; // { before, pen, trail, last } while a finger is down.
+
+const toMap = (event) => new DOMPoint(event.clientX, event.clientY).matrixTransform(map.getScreenCTM().inverse());
+/** The badge near a point, at most `reach` pixels away, or -1. */
+function badgeAt(point, reach) {
+  let best = -1, nearest = reach * unit;
+  board.at.forEach(([x, y], t) => {
+    const d = Math.hypot(x - point.x, y - point.y);
+    if (d <= nearest) { nearest = d; best = t; }
+  });
+  return best;
+}
+
+/** Draws from the pen to a territory. `passing` says that the finger was already further
+    along, so it may only have crossed this badge on its way. */
+function follow(t, passing = false) {
+  const { pen, trail } = drag;
+  if (t === pen) return;
+  const wasPassed = drag.passed;
+  let took = null;
+  drag.passed = null;
+  if (isLinked(pen, t)) {
+    const [back] = trail.slice(-1);
+    // Going back rubs out, both for what was just drawn and from the end of an older chain.
+    if ((back && same(back, [pen, t])) || (linksAt(pen).length === 1 && armyAt(pen) < 0)) { unlink(pen, t); trail.pop(); }
+    drag.pen = t;
+  } else {
+    let no = problem(pen, t);
+    if (no && wasPassed === pen && trail.length) {
+      // The last badge was perhaps only crossed: try without it.
+      const [a, b] = trail[trail.length - 1];
+      const from = a === pen ? b : a;
+      const kept = links;
+      unlink(a, b);
+      if (!problem(from, t)) { trail.pop(); drag.pen = from; no = null; } else { links = kept; look(); }
+    }
+    if (no && isFull(drag.pen) && board.near[drag.pen].includes(t)) {
+      // Drawing from the middle of a march changes the rest of it.
+      const kept = links;
+      cutAfter(drag.pen);
+      no = problem(drag.pen, t);
+      if (no) { links = kept; look(); }
+    }
+    if (no) {
+      if (board.near[drag.pen].includes(t) && drag.refused !== t) { shaking = t; message = no; lit = []; draw(); }
+      drag.refused = t;
+      return;
+    }
+    trail.push([drag.pen, t]);
+    if (puzzle.lesson && chainOf(drag.pen).army >= 0 && chainOf(t).path.length === 1) took = t;
+    link(drag.pen, t);
+    drag.pen = t;
+    if (passing) drag.passed = t;
+  }
+  drag.moved = true;
+  drag.refused = null;
+  picked = drag.pen;
+  calm();
+  paid = took;
+  draw();
+}
+
+/** A tap: goes on from where you are to a neighbour, goes back, or picks somewhere else. */
+function tap(t) {
+  if (isAsking()) return answer(t);
+  const before = links;
+  const here = chainOf(picked);
+  const there = chainOf(t);
+  calm();
+  if (t === picked) return draw();
+  if (here === there) {
+    if (here.army >= 0) cutAfter(t);
+    picked = isFull(t) && armyAt(t) < 0 ? picked : t;
+  } else {
+    const no = problem(picked, t);
+    if (!no) {
+      link(picked, t);
+      picked = tipOf(chainOf(t)) === picked ? chainOf(t).path[0] : tipOf(chainOf(t));
+    } else if (there.army < 0 && board.near[picked].includes(t)) { message = no; shaking = t; }
+    else picked = there.army >= 0 ? tipOf(there) : isFull(t) ? tipOf(there) : t;
+  }
+  finishMove(before);
+}
+
+map.addEventListener('pointerdown', (event) => {
+  if (!event.isPrimary || isWon()) return;
+  const point = toMap(event);
+  let t = badgeAt(point, Math.max(radius * 1.35, 17));
+  if (t < 0) t = Number(event.target.closest('.land')?.dataset.t ?? badgeAt(point, 34));
+  if (t < 0) return;
+  if (isAsking()) return answer(t);
+  map.setPointerCapture(event.pointerId);
+  drag = { before: links, pen: t, start: t, trail: [], last: point, id: event.pointerId, moved: false };
+});
+
+map.addEventListener('pointermove', (event) => {
+  if (!drag || event.pointerId !== drag.id) return;
+  const to = toMap(event);
+  const { last } = drag;
+  // A quick finger skips over places, so check every few pixels along the way.
+  const count = Math.max(1, Math.ceil(Math.hypot(to.x - last.x, to.y - last.y) / (5 * unit)));
+  for (let i = 1; i <= count; i++) {
+    const point = { x: last.x + (to.x - last.x) * i / count, y: last.y + (to.y - last.y) * i / count };
+    const t = badgeAt(point, i === count ? Math.max(radius * 0.8, 10) : radius * 0.6);
+    if (t >= 0) { if (t !== drag.pen) drag.left = true; follow(t, i < count); } else drag.refused = null;
+  }
+  drag.last = to;
+});
+
+function drop(event) {
+  if (!drag || event.pointerId !== drag.id) return;
+  const { before, start, left } = drag;
+  if (!left) { drag = null; if (event.type === 'pointerup') tap(start); return; }
+  // Lifting the finger near a badge counts, even if it didn't quite get there.
+  const near = event.type === 'pointerup' ? badgeAt(toMap(event), radius * 1.3) : -1;
+  if (near >= 0 && near !== drag.pen && !isLinked(near, drag.pen) && !problem(drag.pen, near)) follow(near);
+  const { pen, moved } = drag;
+  drag = null;
+  if (moved) {
+    // After joining a loose stretch, go on from its far end.
+    const chain = chainOf(pen);
+    picked = chain.army >= 0 ? tipOf(chain) : isFull(pen) ? tipOf(chain) : pen;
+  }
+  finishMove(before);
+}
+map.addEventListener('pointerup', drop);
+map.addEventListener('pointercancel', drop);
+
+map.addEventListener('keydown', (event) => {
+  const land = event.target.closest('.land');
+  if (!land || isWon() || (event.key !== 'Enter' && event.key !== ' ')) return;
+  event.preventDefault();
+  tap(Number(land.dataset.t));
+});
+
+/* ---------------------------------------------------------------- Menus */
+function openList() {
+  const row = (id) => {
+    const p = find(id);
+    const done = saved.done[id];
+    const status = done ? clock(done.seconds) + (done.hints ? `, ${done.hints} ${done.hints === 1 ? 'hint' : 'hints'}` : '')
+      : saved.open[id]?.links.length ? 'Started' : levelOf(p);
+    const name = p.daily ? (p.number === todayNumber() ? 'Today' : dateOf(p.number).slice(0, -4).replace(',', '')) : `Level ${p.number}`;
+    return `<button data-id="${id}" aria-current="${id === puzzle.id}"><b>${name}</b><span>${DATA.boards[p.board].name}</span><small class="${done ? 'good' : ''}">${status}</small></button>`;
+  };
+  const today = todayNumber();
+  const days = Array.from({ length: Math.min(7, today) }, (_, i) => 'd' + (today - i));
+  $('puzzles').innerHTML = `<div class="list"><button data-id="t1" aria-current="${!!puzzle.lesson}"><b>Tutorial</b><span>How to play, in four short lessons</span></button></div>
+    <h3>Daily, harder towards Sunday</h3><div class="list">${days.map(row).join('')}</div>
+    <h3>Practice, from gentle to extreme</h3><div class="list">${DATA.practice.map((_, i) => row('p' + (i + 1))).join('')}</div>`;
+  $('list').showModal();
+  $('list').scrollTop = 0;
+}
+$('puzzles').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-id]');
+  if (!button) return;
+  $('list').close();
+  load(button.dataset.id);
+});
+$('open-list').onclick = openList;
+$('close-list').onclick = () => $('list').close();
+$('open-rules').onclick = () => $('rules').showModal();
+$('play').onclick = () => $('rules').close();
+$('learn').onclick = () => { $('rules').close(); load('t1'); };
+for (const id of ['rules', 'list']) $(id).addEventListener('click', (event) => { if (event.target === $(id)) $(id).close(); });
+
+const resize = new ResizeObserver(() => { fit(); if (puzzle) draw(); });
+
+/* A new version of the page reloads it, so hand over which puzzle was open. */
+function start(state) {
+  // A new player starts by playing, and not by reading the rules.
+  load(!saved.taught ? 't1' : state?.id || 'd' + todayNumber());
+  resize.observe($('area'));
+}
+window.claude?.hot?.snapshot?.(() => { save(); return { id: puzzle.id }; });
+if (window.claude?.hot?.ready) window.claude.hot.ready(start);
+else start(window.claude?.hot?.data);
+window.daymarch = { DATA, find, state: () => ({ puzzle, links, picked, hints, chains, message, found }) };
+}
+</script>
+</body>
+</html>

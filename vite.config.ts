@@ -33,8 +33,14 @@ export default defineConfig({
           },
         ],
       },
-      // Keep every file of the app on the phone.
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png}'] },
+      workbox: {
+        // Keep every file of the app on the phone.
+        globPatterns: ['**/*.{js,css,html,svg,png}'],
+        // Every address the phone doesn't know opens the menu, except those of the daily
+        // puzzle (docs/DAILY.md). People only get this with their next update, so it has to
+        // be live for a while before anyone shares a link to the puzzle.
+        navigateFallbackDenylist: [/^\/daily/],
+      },
     }),
   ],
 });

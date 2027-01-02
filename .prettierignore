@@ -8,3 +8,6 @@ tests/fixtures/
 src/maps/*.json
 !src/maps/islet.json
 tools/mapgen/land/
+# The daily puzzle prototype. index.html and data.json are generated.
+daily-puzzle/*.html
+daily-puzzle/puzzles/data.json

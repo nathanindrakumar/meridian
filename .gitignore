@@ -12,3 +12,4 @@ results*.csv
 __pycache__/
 .pytest_cache/
 .cache/
+daily-puzzle/puzzles/candidates.json
