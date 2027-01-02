@@ -273,6 +273,7 @@ function finishMove(before) {
   const stuck = chains.find((c) => c.left && !board.near[tipOf(c)].some((t) => !problem(tipOf(c), t)));
   if (stuck && !message && !puzzle.lesson)
     message = [`${COLORS[stuck.army]} is stuck with ${stuck.left} left`, 'Something has to change. Drag back along a march, or undo.'];
+  if (isCutOff()) lit = [T('Hebrides')]; // The map has no names, so show which one it is.
   if (isWon()) {
     message = null;
     const old = saved.done[puzzle.id];
@@ -333,6 +334,9 @@ const T = (name) => board.names.indexOf(name);
 const stuckArmy = () => chains.find((c) => c.left && !board.near[tipOf(c)].some((t) => !problem(tipOf(c), t)));
 const untouched = () => chains.filter((c) => c.army < 0).flatMap((c) => c.path).map((t) => board.names[t]);
 
+/** Whether a march in lesson 4 went through Highlands without ending in Hebrides. */
+const isCutOff = () => puzzle.lesson === 4 && isFull(T('Highlands')) && !isLinked(T('Hebrides'), T('Highlands'));
+
 /** What the coach says, as a title and a text. */
 function coach() {
   const won = isWon();
@@ -358,9 +362,15 @@ function coach() {
     return [`${nameOf(mine)} has ${mine.left} left`, 'Every army must end on exactly 0.'];
   }
   if (won) return ['You never have to guess', 'Start with what’s certain, and the rest follows. That’s the whole game.'];
-  if (!found) return ['Start with what’s certain', 'One of these territories has only one way in. Can you find it? Tap it.'];
-  if (!isLinked(T('Hebrides'), T('Highlands'))) return ['Yes: so a march has to end there', 'And it must come from Highlands. Draw that link now, before any army arrives.'];
-  if (stuck) return [`${COLORS[stuck.army]} has ${stuck.left} left over`, 'Slide back. Which army can take that stretch and end on 0?'];
+  if (!links.length) return found
+    ? ['Yes: so a march has to end there', 'And it must come from Highlands. Draw that link now, before any army arrives.']
+    : ['Which territory has only one way in?', 'Tap it: that’s the surest place to start. Or drag from an army, if you’d rather just try.'];
+  const joined = isLinked(T('Hebrides'), T('Highlands'));
+  if (isCutOff()) return ['Nothing can reach Hebrides now', 'Its only way in is from Highlands, and that march went past. Slide back, and end a march in Hebrides.'];
+  if (stuck) return [`${COLORS[stuck.army]} has ${stuck.left} left over`, joined ? 'Slide back. Which army can take that stretch and end on 0?'
+    : 'Slide back. Which territory has only one way in? A march has to end there.'];
+  if (!joined && picked === T('Hebrides')) return ['Yes: a march has to end there', 'And it must come from Highlands. Draw that link now.'];
+  if (!joined) return [`${nameOf(mine)} ${mine.army < 0 ? `takes ${mine.cost}` : `has ${mine.left} left`}`, 'Look for a territory with only one way in. A march has to end there.'];
   if (links.length === 1) return ['Grey is waiting for an army', 'That stretch takes 8. Which army should it belong to?'];
   return [`${nameOf(mine)} ${mine.army < 0 ? `takes ${mine.cost}` : `has ${mine.left} left`}`, 'Every army must end on exactly 0.'];
 }
@@ -372,13 +382,14 @@ function demo() {
   return null;
 }
 
-/** Lesson 4 opens with a question, and this is the answer to it. */
+/** Lesson 4 opens with a question, and a tap answers it. Dragging skips the question. */
 const isAsking = () => puzzle.lesson === 4 && !found && !links.length;
 function answer(t) {
   const name = board.names[t];
   const ways = board.near[t].length;
   calm();
-  if (ways === 1) { found = true; picked = t; lit = [t]; } else {
+  if (armyAt(t) >= 0) message = [`${COLORS[armyAt(t)]} starts there`, 'Drag from it to march. Or tap the numbered territory that has only one way in.'];
+  else if (ways === 1) { found = true; picked = t; lit = [t]; } else {
     lit = board.near[t];
     message = [`${name} has ${ways} ways in`, 'They’re outlined now. Look for a place with just one. Dashed sea routes count too.'];
   }
@@ -654,7 +665,6 @@ map.addEventListener('pointerdown', (event) => {
   let t = badgeAt(point, Math.max(radius * 1.35, 17));
   if (t < 0) t = Number(event.target.closest('.land')?.dataset.t ?? badgeAt(point, 34));
   if (t < 0) return;
-  if (isAsking()) return answer(t);
   map.setPointerCapture(event.pointerId);
   drag = { before: links, pen: t, start: t, trail: [], last: point, id: event.pointerId, moved: false };
 });
