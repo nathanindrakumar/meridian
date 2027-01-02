@@ -65,7 +65,7 @@ have too few borders, so half the answers had to be given).
 
 ## Building the real version
 
-Suggestions, not decisions:
+The plan is in [docs/DAILY.md](../docs/DAILY.md). These were the first suggestions for it:
 
 - Make it a page of its own that links to Meridian, so a shared result opens straight into
   the puzzle.
