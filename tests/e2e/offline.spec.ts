@@ -33,7 +33,7 @@ test.beforeEach(async () => {
         // Browsers see a new version whenever this file changes in any way.
         response.end(path === '/sw.js' ? `\n// ${version}` : '');
       },
-      () => response.writeHead(404).end(),
+      () => response.writeHead(404).end('Not found'),
     );
   });
   await new Promise<void>((done) => server.listen(0, 'localhost', done));
@@ -88,6 +88,19 @@ test('offers an update on the menu, but never during a game', async ({ page }) =
   // The new version is running, and the game is still there.
   await expect(update).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Resume/ })).toBeVisible();
+});
+
+// The service worker answers unknown addresses with the menu. The daily puzzle is a page of
+// its own, so a link to it has to get past that, also for people who already have the game.
+test('leaves the addresses of the daily puzzle to the server', async ({ page }) => {
+  await page.goto(address);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  for (const path of ['daily/', 'daily']) {
+    // There is no such page yet, so the server's own answer is a 404. The menu is a 200.
+    const response = await page.goto(address + path);
+    expect(response?.status(), path).toBe(404);
+  }
 });
 
 test('can be installed on the Home Screen', async ({ page, request }) => {
